@@ -1,0 +1,284 @@
+/* Shared design values for the entire platform. */
+:root {
+  color-scheme: light;
+
+  --vh-navy: #16324f;
+  --vh-teal: #0f766e;
+  --vh-teal-hover: #115e59;
+  --vh-mint: #e8f5f2;
+
+  --vh-background: #f5f7fa;
+  --vh-surface: #ffffff;
+  --vh-text: #243b53;
+  --vh-muted: #526579;
+  --vh-border: #dce5ec;
+
+  --vh-danger: #b42318;
+  --vh-danger-soft: #fef3f2;
+  --vh-success: #166534;
+  --vh-success-soft: #f0fdf4;
+  --vh-warning: #854d0e;
+  --vh-warning-soft: #fefce8;
+
+  --vh-font: "Inter", "Segoe UI", Arial, sans-serif;
+
+  --vh-space-1: 4px;
+  --vh-space-2: 8px;
+  --vh-space-3: 12px;
+  --vh-space-4: 16px;
+  --vh-space-5: 24px;
+  --vh-space-6: 32px;
+  --vh-space-7: 48px;
+  --vh-space-8: 64px;
+
+  --vh-radius-sm: 8px;
+  --vh-radius-md: 14px;
+  --vh-radius-lg: 24px;
+  --vh-radius-pill: 999px;
+
+  --vh-shadow-sm: 0 4px 16px rgb(22 50 79 / 5%);
+  --vh-shadow-md: 0 12px 36px rgb(22 50 79 / 9%);
+
+  --vh-content-width: 1200px;
+  --vh-header-height: 80px;
+  --vh-transition: 180ms ease;
+
+  /* Align Bootstrap's base styles with our custom theme. */
+  --bs-body-font-family: var(--vh-font);
+  --bs-body-color: var(--vh-text);
+  --bs-body-bg: var(--vh-background);
+  --bs-border-color: var(--vh-border);
+  --bs-link-color: var(--vh-teal);
+  --bs-link-hover-color: var(--vh-teal-hover);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--vh-header-height) + 24px);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  font-family: var(--vh-font);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--vh-text);
+  background: var(--vh-background);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--vh-navy);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+h1 {
+  font-size: clamp(2.25rem, 5vw, 4.25rem);
+}
+
+h2 {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+}
+
+p {
+  margin-top: 0;
+}
+
+a {
+  color: var(--vh-teal);
+  text-underline-offset: 4px;
+}
+
+a:hover {
+  color: var(--vh-teal-hover);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+img,
+svg {
+  vertical-align: middle;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Keep keyboard navigation clearly visible. */
+:focus-visible {
+  outline: 3px solid var(--vh-teal);
+  outline-offset: 4px;
+}
+
+::selection {
+  color: var(--vh-navy);
+  background: #c6e9e3;
+}
+
+.vh-container {
+  width: min(var(--vh-content-width), calc(100% - 48px));
+  margin-inline: auto;
+}
+
+.vh-section {
+  padding-block: clamp(48px, 7vw, 88px);
+}
+
+.vh-eyebrow {
+  margin-bottom: var(--vh-space-4);
+  color: var(--vh-teal);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.vh-muted {
+  color: var(--vh-muted);
+}
+
+.vh-card {
+  padding: var(--vh-space-5);
+  background: var(--vh-surface);
+  border: 1px solid var(--vh-border);
+  border-radius: var(--vh-radius-md);
+  box-shadow: var(--vh-shadow-sm);
+}
+
+/* Only interactive cards should have hover movement. */
+.vh-card--interactive {
+  transition:
+    transform var(--vh-transition),
+    box-shadow var(--vh-transition),
+    border-color var(--vh-transition);
+}
+
+.vh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vh-space-2);
+  min-height: 48px;
+  padding: 12px 24px;
+  border: 1px solid transparent;
+  border-radius: var(--vh-radius-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--vh-transition),
+    color var(--vh-transition),
+    border-color var(--vh-transition),
+    box-shadow var(--vh-transition);
+}
+
+.vh-button--primary {
+  color: #ffffff;
+  background: var(--vh-teal);
+  border-color: var(--vh-teal);
+}
+
+.vh-button--primary:not(:disabled):hover {
+  color: #ffffff;
+  background: var(--vh-teal-hover);
+  border-color: var(--vh-teal-hover);
+}
+
+.vh-button--secondary {
+  color: var(--vh-teal);
+  background: var(--vh-surface);
+  border-color: var(--vh-teal);
+}
+
+.vh-button--secondary:not(:disabled):hover {
+  color: var(--vh-teal-hover);
+  background: var(--vh-mint);
+  border-color: var(--vh-teal-hover);
+}
+
+.vh-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* This link appears when reached using the keyboard. */
+.vh-skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 2000;
+  padding: 12px 18px;
+  color: #ffffff;
+  background: var(--vh-navy);
+  border-radius: var(--vh-radius-sm);
+  transform: translateY(-160%);
+}
+
+.vh-skip-link:focus {
+  color: #ffffff;
+  transform: translateY(0);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .vh-card--interactive:hover {
+    transform: translateY(-4px);
+    border-color: var(--vh-teal);
+    box-shadow: var(--vh-shadow-md);
+  }
+}
+
+@media (max-width: 575.98px) {
+  :root {
+    --vh-header-height: 68px;
+  }
+
+  .vh-container {
+    width: calc(100% - 32px);
+  }
+
+  .vh-card {
+    padding: var(--vh-space-4);
+  }
+}
+
+/* Respect users who prefer less motion. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
