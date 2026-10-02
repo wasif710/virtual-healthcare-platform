@@ -1,0 +1,17 @@
+﻿# Installed dependencies
+node_modules/
+
+# Generated builds and test coverage
+dist/
+coverage/
+
+# Log files
+*.log
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# Uploaded user files
+uploads/
