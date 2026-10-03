@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { Menu, X } from 'lucide-react';
+
 import BrandMark from './BrandMark.jsx';
+import { useAuth } from '../../hooks/useAuth.js';
 
 const navigationItems = [
   { label: 'Home', href: '#home-title' },
@@ -9,11 +12,15 @@ const navigationItems = [
   { label: 'FAQs', href: '#common-questions' },
 ];
 
-function PublicHeader() {
+export default function PublicHeader() {
+  const { status } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const headerRef = useRef(null);
   const menuButtonRef = useRef(null);
+
+  const isAuthenticated = status === 'authenticated';
+  const isCheckingSession = status === 'loading';
 
   useEffect(() => {
     if (!isMenuOpen) return undefined;
@@ -56,15 +63,19 @@ function PublicHeader() {
     };
   }, []);
 
+  function closeMenu() {
+    setIsMenuOpen(false);
+  }
+
   function handleHeaderBlur(event) {
-    // Close the menu when keyboard focus leaves the header.
+    // Close the mobile menu when keyboard focus leaves the header.
     if (!event.currentTarget.contains(event.relatedTarget)) {
-      setIsMenuOpen(false);
+      closeMenu();
     }
   }
 
   function handleSectionNavigation(event, href) {
-    // Preserve normal browser behavior for opening a link in another tab.
+    // Preserve opening links in another tab or window.
     if (
       event.ctrlKey ||
       event.metaKey ||
@@ -74,30 +85,29 @@ function PublicHeader() {
       return;
     }
 
-    setIsMenuOpen(false);
-
     const section = document.getElementById(href.slice(1));
 
-    if (!section) return;
+    if (section) {
+      if (!section.hasAttribute('tabindex')) {
+        section.setAttribute('tabindex', '-1');
 
-    // Move keyboard focus to the destination without overriding anchor scrolling.
-    if (!section.hasAttribute('tabindex')) {
-      section.setAttribute('tabindex', '-1');
+        section.addEventListener(
+          'blur',
+          () => section.removeAttribute('tabindex'),
+          { once: true },
+        );
+      }
 
-      section.addEventListener(
-        'blur',
-        () => section.removeAttribute('tabindex'),
-        { once: true },
-      );
+      section.focus({ preventScroll: true });
     }
 
-    section.focus({ preventScroll: true });
+    closeMenu();
   }
 
   return (
     <header
-      className="public-header"
       ref={headerRef}
+      className="public-header"
       onBlur={handleHeaderBlur}
     >
       <a
@@ -136,7 +146,9 @@ function PublicHeader() {
           ref={menuButtonRef}
           type="button"
           className="public-header__menu-toggle"
-          aria-label={isMenuOpen ? 'Close navigation' : 'Open navigation'}
+          aria-label={
+            isMenuOpen ? 'Close navigation' : 'Open navigation'
+          }
           aria-expanded={isMenuOpen}
           aria-controls="public-navigation"
           onClick={() => setIsMenuOpen((previous) => !previous)}
@@ -150,7 +162,9 @@ function PublicHeader() {
 
         <nav
           id="public-navigation"
-          className={`public-header__navigation${isMenuOpen ? ' is-open' : ''}`}
+          className={`public-header__navigation${
+            isMenuOpen ? ' is-open' : ''
+          }`}
           aria-label="Main navigation"
         >
           <ul className="public-header__links">
@@ -168,19 +182,34 @@ function PublicHeader() {
             ))}
           </ul>
 
-          <a
-            href="#care-services"
-            className="vh-button vh-button--primary public-header__action"
-            onClick={(event) =>
-              handleSectionNavigation(event, '#care-services')
-            }
-          >
-            Explore care
-          </a>
+          {isCheckingSession ? (
+            <button
+              type="button"
+              className="vh-button vh-button--primary public-header__action"
+              disabled
+              aria-busy="true"
+            >
+              Checking…
+            </button>
+          ) : (
+            <Link
+              to={
+                isAuthenticated || status === 'error'
+                  ? '/account'
+                  : '/login'
+              }
+              className="vh-button vh-button--primary public-header__action"
+              onClick={closeMenu}
+            >
+              {isAuthenticated
+                ? 'My account'
+                : status === 'error'
+                  ? 'Account access'
+                  : 'Log in'}
+            </Link>
+          )}
         </nav>
       </div>
     </header>
   );
 }
-
-export default PublicHeader;
