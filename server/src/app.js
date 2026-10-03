@@ -7,6 +7,7 @@ import { createSessionMiddleware } from './config/session.js';
 import authRoutes from './routes/authRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import doctorRoutes from './routes/doctorRoutes.js';
+import appointmentRoutes from './routes/appointmentRoutes.js';
 import { AppError } from './utils/AppError.js';
 
 export default function createApp() {
@@ -70,6 +71,7 @@ export default function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/doctors', doctorRoutes);
+  app.use('/api/appointments', appointmentRoutes);
 
   app.use((req, res) => {
     res.status(404).json({
