@@ -1,7 +1,9 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
-import app from './app.js';
+
+import createApp from './app.js';
 import { connectDatabase } from './config/db.js';
+import User from './models/User.js';
 
 const port = Number(process.env.PORT || 5000);
 
@@ -24,12 +26,17 @@ async function shutdown(exitCode = 0) {
     if (server?.listening) {
       await new Promise((resolve, reject) => {
         server.close((error) => {
-          if (error) reject(error);
-          else resolve();
+          if (error) {
+            reject(error);
+            return;
+          }
+
+          resolve();
         });
       });
     }
 
+    // The session store shares this MongoDB connection.
     await mongoose.disconnect();
 
     clearTimeout(forceExitTimer);
@@ -46,8 +53,12 @@ async function startServer() {
       throw new Error('PORT must be a valid port number.');
     }
 
-    // Start accepting requests only after MongoDB connects.
     await connectDatabase();
+
+    // Ensure the unique email index exists before accepting requests.
+    await User.init();
+
+    const app = createApp();
 
     server = app.listen(port, '127.0.0.1', () => {
       console.log(`API running at http://localhost:${port}`);
@@ -59,13 +70,15 @@ async function startServer() {
     });
   } catch (error) {
     console.error(`Startup failed: ${error.name}`);
-    console.error('Check server/.env and the MongoDB service.');
+    console.error(
+      'Check the MongoDB service and server/.env settings: ' +
+        'PORT, MONGODB_URI, CLIENT_ORIGIN and SESSION_SECRET.',
+    );
 
     await shutdown(1);
   }
 }
 
-// Close the server and database connection when stopping the app.
 process.on('SIGINT', () => void shutdown());
 process.on('SIGTERM', () => void shutdown());
 
