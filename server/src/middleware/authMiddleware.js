@@ -1,10 +1,11 @@
 import User from '../models/User.js';
+import { resolveUserAccess } from '../services/accessService.js';
+
 import {
   SESSION_COOKIE_NAME,
   getSessionCookieOptions,
 } from '../config/session.js';
 
-// Remove an invalid session and its browser cookie.
 function rejectSession(req, res, next, statusCode, message) {
   function sendResponse() {
     res.clearCookie(
@@ -23,16 +24,12 @@ function rejectSession(req, res, next, statusCode, message) {
   }
 
   return req.session.destroy((error) => {
-    if (error) {
-      return next(error);
-    }
-
+    if (error) return next(error);
     return sendResponse();
   });
 }
 
 export async function requireAuth(req, res, next) {
-  // Prevent browsers from caching private API responses.
   res.set('Cache-Control', 'no-store');
 
   const userId = req.session?.userId;
@@ -59,9 +56,10 @@ export async function requireAuth(req, res, next) {
     );
   }
 
-  // Read current permissions from MongoDB, not from client input.
+  // Read stored values without applying defaults to legacy records.
   const user = await User.findById(userId)
-    .select('+sessionVersion');
+    .select('+sessionVersion')
+    .lean();
 
   if (!user) {
     return rejectSession(
@@ -79,11 +77,14 @@ export async function requireAuth(req, res, next) {
       res,
       next,
       403,
-      'Your account is suspended. Please contact support.',
+      'Your account is not active. Please contact support.',
     );
   }
 
-  if (user.sessionVersion !== sessionVersion) {
+  if (
+    !Number.isInteger(user.sessionVersion) ||
+    user.sessionVersion !== sessionVersion
+  ) {
     return rejectSession(
       req,
       res,
@@ -93,8 +94,7 @@ export async function requireAuth(req, res, next) {
     );
   }
 
-  // Controllers receive the authenticated database user.
-  req.user = user;
+  req.user = await resolveUserAccess(user);
 
   return next();
 }

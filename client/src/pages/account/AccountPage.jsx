@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ArrowLeft, LogOut, UserRound } from 'lucide-react';
+import {
+  ArrowLeft,
+  LogOut,
+  ShieldCheck,
+  Stethoscope,
+  UserRound,
+} from 'lucide-react';
 
 import { useAuth } from '../../hooks/useAuth.js';
 
@@ -57,8 +63,7 @@ export default function AccountPage() {
       navigate('/login', { replace: true });
     } catch (error) {
       setLogoutError(
-        error.message ||
-          'Logout could not be confirmed. Please try again.',
+        error.message || 'Logout could not be confirmed. Please try again.',
       );
     } finally {
       logoutInProgress.current = false;
@@ -66,8 +71,10 @@ export default function AccountPage() {
     }
   }
 
-  // ProtectedRoute normally prevents rendering without a user.
   if (!user) return null;
+
+  const isDoctor = user.roles.includes('doctor');
+  const isAdmin = user.roles.includes('admin');
 
   return (
     <main
@@ -82,14 +89,24 @@ export default function AccountPage() {
             <p className="account-page__eyebrow">Your personal space</p>
             <h1 id="account-title">My account</h1>
             <p className="account-page__description">
-              View your account details and manage your current sign-in.
+              View your account details, professional access and current
+              sign-in.
             </p>
           </div>
 
-          <Link to="/" className="vh-button vh-button--outline">
-            <ArrowLeft size={18} aria-hidden="true" />
-            Back to home
-          </Link>
+          <div className="d-flex flex-wrap gap-3">
+            {isAdmin && (
+              <Link to="/admin" className="vh-button vh-button--primary">
+                <ShieldCheck size={18} aria-hidden="true" />
+                Administration
+              </Link>
+            )}
+
+            <Link to="/" className="vh-button vh-button--outline">
+              <ArrowLeft size={18} aria-hidden="true" />
+              Back to home
+            </Link>
+          </div>
         </header>
 
         <section
@@ -106,9 +123,7 @@ export default function AccountPage() {
               <p>{user.email}</p>
             </div>
 
-            <span className="account-profile__status">
-              Signed in
-            </span>
+            <span className="account-profile__status">Signed in</span>
           </div>
 
           <dl className="account-profile__details">
@@ -127,7 +142,7 @@ export default function AccountPage() {
               <dd>
                 {user.roles
                   .map((role) => roleLabels[role] || role)
-                  .join(' · ')}
+                  .join(' / ')}
               </dd>
             </div>
 
@@ -136,6 +151,33 @@ export default function AccountPage() {
               <dd>{formatDate(user.createdAt)}</dd>
             </div>
           </dl>
+        </section>
+
+        <section
+          className="account-session"
+          aria-labelledby="professional-access-title"
+        >
+          <div className="account-session__row">
+            <div>
+              <h2 id="professional-access-title">
+                {isDoctor ? 'Your professional access' : 'For healthcare professionals'}
+              </h2>
+
+              <p>
+                {isDoctor
+                  ? 'Your doctor application has been approved. Your personal account remains available under the same sign-in.'
+                  : 'Apply for doctor access or check an existing application. Professional access requires administrator approval.'}
+              </p>
+            </div>
+
+            <Link
+              to="/doctor/application"
+              className="vh-button vh-button--primary flex-shrink-0"
+            >
+              <Stethoscope size={18} aria-hidden="true" />
+              {isDoctor ? 'View application' : 'Doctor application'}
+            </Link>
+          </div>
         </section>
 
         <section
@@ -164,7 +206,7 @@ export default function AccountPage() {
                     className="spinner-border spinner-border-sm"
                     aria-hidden="true"
                   />
-                  Logging out…
+                  Logging out...
                 </>
               ) : (
                 <>

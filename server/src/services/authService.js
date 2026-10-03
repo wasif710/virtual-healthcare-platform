@@ -1,12 +1,13 @@
 import argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
+
 import User from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
 import { rotateCsrfToken } from '../middleware/csrfProtection.js';
+import { resolveUserAccess } from './accessService.js';
 
 let dummyHashPromise;
 
-// Unknown emails still go through password verification.
 function getDummyPasswordHash() {
   if (!dummyHashPromise) {
     dummyHashPromise = argon2
@@ -22,7 +23,6 @@ function getDummyPasswordHash() {
   return dummyHashPromise;
 }
 
-// Explicitly choose what the frontend is allowed to receive.
 export function toPublicUser(user) {
   return {
     id: user._id.toString(),
@@ -36,7 +36,6 @@ export function toPublicUser(user) {
 }
 
 export async function registerUser({ fullName, email, password }) {
-  // Ensure the unique email index exists before accepting registrations.
   await User.init();
 
   const existingUser = await User.exists({ email });
@@ -53,7 +52,6 @@ export async function registerUser({ fullName, email, password }) {
   });
 
   try {
-    // Roles and account status are assigned by the server.
     return await User.create({
       fullName,
       email,
@@ -62,7 +60,6 @@ export async function registerUser({ fullName, email, password }) {
       accountStatus: 'active',
     });
   } catch (error) {
-    // The unique index also handles simultaneous registrations.
     if (error.code === 11000) {
       throw new AppError(
         'An account with this email already exists. Please log in.',
@@ -76,9 +73,14 @@ export async function registerUser({ fullName, email, password }) {
 
 export async function verifyCredentials({ email, password }) {
   const user = await User.findOne({ email })
-    .select('+passwordHash +sessionVersion');
+    .select('+passwordHash +sessionVersion')
+    .lean();
 
-  const passwordHash = user
+  const hasPasswordHash =
+    typeof user?.passwordHash === 'string' &&
+    user.passwordHash.startsWith('$argon2');
+
+  const passwordHash = hasPasswordHash
     ? user.passwordHash
     : await getDummyPasswordHash();
 
@@ -87,19 +89,21 @@ export async function verifyCredentials({ email, password }) {
     password,
   );
 
-  // Use the same response for unknown emails and incorrect passwords.
-  if (!user || !passwordMatches) {
+  if (!user || !hasPasswordHash || !passwordMatches) {
     throw new AppError('Email or password is incorrect.', 401);
   }
 
-  if (user.accountStatus !== 'active') {
+  if (
+    user.accountStatus !== 'active' ||
+    !Number.isInteger(user.sessionVersion)
+  ) {
     throw new AppError(
-      'Your account is suspended. Please contact support.',
+      'Your account is not available for login. Please contact support.',
       403,
     );
   }
 
-  return user;
+  return resolveUserAccess(user);
 }
 
 export function destroyLoginSession(req) {
@@ -121,7 +125,6 @@ export function destroyLoginSession(req) {
 }
 
 export async function createLoginSession(req, user) {
-  // Replace the previous session ID to prevent session fixation.
   await new Promise((resolve, reject) => {
     req.session.regenerate((error) => {
       if (error) {
@@ -176,7 +179,6 @@ export async function createLoginSession(req, user) {
       csrfToken,
     };
   } catch (error) {
-    // Clean up a partially created login session.
     await destroyLoginSession(req);
     throw error;
   }

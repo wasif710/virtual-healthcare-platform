@@ -5,6 +5,8 @@ import mongoose from 'mongoose';
 
 import { createSessionMiddleware } from './config/session.js';
 import authRoutes from './routes/authRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import doctorRoutes from './routes/doctorRoutes.js';
 import { AppError } from './utils/AppError.js';
 
 export default function createApp() {
@@ -13,18 +15,18 @@ export default function createApp() {
   const clientOrigin =
     process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
-  // Require an exact origin, without a path or trailing slash.
   const parsedOrigin = new URL(clientOrigin);
 
   if (
     !['http:', 'https:'].includes(parsedOrigin.protocol) ||
     parsedOrigin.origin !== clientOrigin
   ) {
-    throw new Error('CLIENT_ORIGIN must be a valid HTTP or HTTPS origin.');
+    throw new Error(
+      'CLIENT_ORIGIN must be a valid HTTP or HTTPS origin.',
+    );
   }
 
   app.disable('x-powered-by');
-
   app.use(helmet());
 
   app.use(
@@ -39,7 +41,6 @@ export default function createApp() {
 
   app.use(express.json({ limit: '100kb' }));
 
-  // Health checks do not need a login session.
   app.get('/api/health', async (req, res) => {
     res.set('Cache-Control', 'no-store');
 
@@ -64,10 +65,11 @@ export default function createApp() {
     }
   });
 
-  // MongoDB is connected before createApp is called.
   app.use('/api', createSessionMiddleware());
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/admin', adminRoutes);
+  app.use('/api/doctors', doctorRoutes);
 
   app.use((req, res) => {
     res.status(404).json({
@@ -76,7 +78,6 @@ export default function createApp() {
     });
   });
 
-  // Express recognizes error middleware by these four arguments.
   app.use((error, req, res, next) => {
     if (res.headersSent) {
       return next(error);
@@ -104,7 +105,6 @@ export default function createApp() {
       message = 'A record with these details already exists.';
     }
 
-    // Never log request bodies, passwords, cookies or database URLs.
     if (statusCode >= 500) {
       console.error(
         `Request failed: ${error.name || 'Error'} (${statusCode})`,

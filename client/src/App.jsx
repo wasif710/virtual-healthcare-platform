@@ -11,11 +11,15 @@ import PublicFooter from './components/layout/PublicFooter.jsx';
 
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx';
 import GuestRoute from './components/auth/GuestRoute.jsx';
+import AdminRoute from './components/auth/AdminRoute.jsx';
 
 import HomePage from './pages/public/HomePage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import RegisterPage from './pages/auth/RegisterPage.jsx';
 import AccountPage from './pages/account/AccountPage.jsx';
+import DoctorApplicationPage from './pages/doctor/DoctorApplicationPage.jsx';
+import AdminOverviewPage from './pages/admin/AdminOverviewPage.jsx';
+import AdminDoctorApplicationsPage from './pages/admin/AdminDoctorApplicationsPage.jsx';
 
 import './styles/public-layout.css';
 import './styles/home.css';
@@ -48,10 +52,10 @@ function NotFoundPage() {
       tabIndex={-1}
       aria-labelledby="not-found-title"
     >
-      <p className="auth-panel__eyebrow">404 · Page not found</p>
+      <p className="auth-panel__eyebrow">404 | Page not found</p>
 
       <h1 id="not-found-title" className="h2">
-        We couldn’t find that page
+        We could not find that page
       </h1>
 
       <p className="mt-3 mb-4">
@@ -65,11 +69,10 @@ function NotFoundPage() {
   );
 }
 
-function App() {
+export default function App() {
   const { pathname, hash } = useLocation();
 
   useEffect(() => {
-    // Move keyboard focus to the destination after route rendering.
     const frame = window.requestAnimationFrame(() => {
       const destination = hash
         ? document.getElementById(hash.slice(1))
@@ -81,9 +84,8 @@ function App() {
 
       if (!destination) return;
 
-      const needsTabIndex = !destination.hasAttribute('tabindex');
-
-      if (needsTabIndex) {
+      // Let keyboard and screen-reader users follow route changes.
+      if (!destination.hasAttribute('tabindex')) {
         destination.setAttribute('tabindex', '-1');
 
         destination.addEventListener(
@@ -114,11 +116,23 @@ function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="/account" element={<AccountPage />} />
+
+        <Route
+          path="/doctor/application"
+          element={<DoctorApplicationPage />}
+        />
+
+        <Route element={<AdminRoute />}>
+          <Route path="/admin" element={<AdminOverviewPage />} />
+
+          <Route
+            path="/admin/doctor-applications"
+            element={<AdminDoctorApplicationsPage />}
+          />
+        </Route>
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
-
-export default App;
