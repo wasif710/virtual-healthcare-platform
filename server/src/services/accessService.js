@@ -1,4 +1,4 @@
-import DoctorProfile from '../models/DoctorProfile.js';
+import { findDoctorProfile } from './doctorProfileStore.js';
 
 // Doctor access comes from an approved professional profile.
 export async function resolveUserAccess(user) {
@@ -8,10 +8,7 @@ export async function resolveUserAccess(user) {
     roles.push('admin');
   }
 
-  const approvedProfile = await DoctorProfile.exists({
-    user: user._id,
-    status: 'approved',
-  });
+  const approvedProfile = await findDoctorProfile({ userId: user._id, approved: true });
 
   if (approvedProfile) {
     roles.push('doctor');

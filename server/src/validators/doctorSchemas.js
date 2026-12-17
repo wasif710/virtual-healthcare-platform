@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { coordinatesSchema } from './locationSchema.js';
 import { DOCTOR_SPECIALTY_VALUES } from '../constants/doctorSpecialties.js';
 
 export const doctorApplicationSchema = z
@@ -67,6 +68,10 @@ export const doctorApplicationSchema = z
     }),
   })
   .strict();
+
+export const editProfessionalProfileSchema = doctorApplicationSchema
+  .pick({ phone: true, city: true, workplace: true, biography: true })
+  .extend({ version: z.number().int().min(1), visitPracticeLocation: coordinatesSchema.nullable().optional() });
 
 export const doctorReviewSchema = z
   .object({

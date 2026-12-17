@@ -1,6 +1,5 @@
 import session from 'express-session';
-import MongoStore from 'connect-mongo';
-import mongoose from 'mongoose';
+import { PostgresSessionStore, verifyPostgresSessionTable } from './postgresSessionStore.js';
 
 export const SESSION_COOKIE_NAME = 'vh.sid';
 
@@ -25,24 +24,7 @@ export function createSessionMiddleware() {
     );
   }
 
-  // Create session middleware only after the database connects.
-  if (mongoose.connection.readyState !== 1) {
-    throw new Error(
-      'MongoDB must connect before session middleware is created.',
-    );
-  }
-
-  const store = MongoStore.create({
-    client: mongoose.connection.getClient(),
-    dbName: mongoose.connection.name,
-    collectionName: 'sessions',
-    ttl: SESSION_DURATION_MS / 1000,
-    autoRemove: 'native',
-  });
-
-  store.on('error', () => {
-    console.error('Session storage encountered a database error.');
-  });
+  const store = new PostgresSessionStore(SESSION_DURATION_MS);
 
   return session({
     name: SESSION_COOKIE_NAME,
@@ -61,4 +43,9 @@ export function createSessionMiddleware() {
       maxAge: SESSION_DURATION_MS,
     },
   });
+}
+
+export async function verifySessionStorage() {
+  await verifyPostgresSessionTable();
+  console.log('PostgreSQL session storage is ready.');
 }

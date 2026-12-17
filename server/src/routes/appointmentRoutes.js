@@ -1,4 +1,8 @@
 import { Router } from 'express';
+import { z } from 'zod';
+import { AppError } from '../utils/AppError.js';
+import { decideReschedule, doctorReschedules } from '../services/paidAppointments.js';
+import consultationRoutes from './consultationRoutes.js';
 
 import {
   findDoctors,
@@ -6,6 +10,7 @@ import {
   publishMySlots,
   getMySchedule,
   withdrawMySlot,
+  reopenMySlot,
   createBooking,
   cancelMyBooking,
   listMyAppointments,
@@ -27,14 +32,26 @@ import {
 
 const router = Router();
 
-// Every appointment endpoint requires a signed-in, active account.
+router.use('/consultations', consultationRoutes);
+
 router.use(requireAuth);
 router.use(csrfProtection);
 
 router.get('/doctors', findDoctors);
 router.get('/doctors/:profileId/slots', getDoctorSlots);
-
 router.get('/mine', listMyAppointments);
+
+router.get('/reschedules', requireRoles('doctor'), async (req, res) => {
+  const page = z.string().regex(/^[1-9][0-9]{0,3}$/).default('1').safeParse(req.query.page);
+  if (!page.success) throw new AppError('Choose a valid page.', 400);
+  res.json({ success: true, data: await doctorReschedules(req.user._id, Number(page.data)) });
+});
+router.patch('/reschedules/:bookingId', requireRoles('doctor'), async (req, res) => {
+  const id = z.string().regex(/^[a-f0-9]{24}$/i).safeParse(req.params.bookingId);
+  const decision = z.object({ decision: z.enum(['approved', 'rejected']) }).strict().safeParse(req.body);
+  if (!id.success || !decision.success) throw new AppError('Choose a booking and decision.', 400);
+  res.json({ success: true, data: await decideReschedule(req.user._id, id.data.toLowerCase(), decision.data.decision) });
+});
 
 router.get(
   '/availability',
@@ -56,12 +73,17 @@ router.post(
 );
 
 router.post(
+  '/availability/:slotId/reopen',
+  requireRoles('doctor'),
+  reopenMySlot,
+);
+
+router.post(
   '/slots/:slotId/book',
   validateRequest(bookAppointmentSchema),
   createBooking,
 );
 
-// The service checks whether the requester owns the booking or the slot.
 router.post(
   '/slots/:slotId/bookings/:bookingId/cancel',
   validateRequest(cancelAppointmentSchema),

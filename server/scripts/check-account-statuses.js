@@ -1,37 +1,13 @@
-import 'dotenv/config';
-import mongoose from 'mongoose';
+﻿import 'dotenv/config';
+import { closePostgres, connectPostgres } from '../src/config/postgres.js';
+import { accountCounts } from '../src/services/accountStore.js';
 
-async function main() {
-  try {
-    await mongoose.connect(process.env.MONGODB_URI, {
-      serverSelectionTimeoutMS: 5000,
-    });
-
-    // Read raw records so schema defaults cannot hide missing fields.
-    const counts = await mongoose.connection
-      .collection('users')
-      .aggregate([
-        {
-          $group: {
-            _id: {
-              $ifNull: ['$accountStatus', 'MISSING_OR_NULL'],
-            },
-            count: { $sum: 1 },
-          },
-        },
-        {
-          $sort: { _id: 1 },
-        },
-      ])
-      .toArray();
-
-    console.table(counts);
-  } finally {
-    await mongoose.disconnect();
-  }
-}
-
-main().catch((error) => {
-  console.error(`Status check failed: ${error.name}`);
+try {
+  if (!await connectPostgres()) throw new Error('Configure DATABASE_URL.');
+  console.table(await accountCounts());
+} catch (error) {
+  console.error('Status check failed', error.code || error.name);
   process.exitCode = 1;
-});
+} finally {
+  await closePostgres();
+}

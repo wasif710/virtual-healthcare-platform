@@ -1,14 +1,18 @@
+import '../../styles/admin-workspace.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   ArrowLeft,
   LogOut,
   ShieldCheck,
-  Stethoscope,
   UserRound,
 } from 'lucide-react';
 
 import { useAuth } from '../../hooks/useAuth.js';
+import ProfessionalOverview from '../../components/account/ProfessionalOverview.jsx';
+import ApplicationStatus from '../../components/account/ApplicationStatus.jsx';
+import PersonalOverview from '../../components/account/PersonalOverview.jsx';
+import { AccountSecurity, PersonalProfileForm, ProfessionalProfileForm } from '../../components/account/AccountSettings.jsx';
 
 const roleLabels = {
   user: 'Personal account',
@@ -42,8 +46,8 @@ export default function AccountPage() {
   const errorRef = useRef(null);
 
   useEffect(() => {
-    document.title = 'My account | Virtual Healthcare Platform';
-  }, []);
+    document.title = user?.roles?.includes('admin') ? 'Administrator Account | Virtual Healthcare Platform' : 'My account | Virtual Healthcare Platform';
+  }, [user]);
 
   useEffect(() => {
     if (logoutError) {
@@ -79,18 +83,16 @@ export default function AccountPage() {
   return (
     <main
       id="main-content"
-      className="account-page"
+      className={`account-page${isAdmin ? ' admin-workspace' : ''}`}
       tabIndex={-1}
       aria-labelledby="account-title"
     >
       <div className="vh-container">
         <header className="account-page__header">
           <div>
-            <p className="account-page__eyebrow">Your personal space</p>
-            <h1 id="account-title">My account</h1>
+            <h1 id="account-title">{isAdmin ? 'Administrator Account' : 'My account'}</h1>
             <p className="account-page__description">
-              View your account details, professional access and current
-              sign-in.
+              {isAdmin ? 'Your administrator identity and current sign-in.' : isDoctor ? 'Your professional workspace, personal care and account details.' : 'Your care overview, account details and current sign-in.'}
             </p>
           </div>
 
@@ -98,7 +100,7 @@ export default function AccountPage() {
             {isAdmin && (
               <Link to="/admin" className="vh-button vh-button--primary">
                 <ShieldCheck size={18} aria-hidden="true" />
-                Administration
+                Administrator dashboard
               </Link>
             )}
 
@@ -108,6 +110,9 @@ export default function AccountPage() {
             </Link>
           </div>
         </header>
+
+        {isDoctor && !isAdmin && <ProfessionalOverview />}
+        {!isAdmin && (isDoctor ? <section className="dd-personal"><h2>Personal Care</h2><p>Your own health, kept separate from the patients you treat.</p><PersonalOverview user={user} /></section> : <PersonalOverview user={user} />)}
 
         <section
           className="account-profile"
@@ -140,9 +145,7 @@ export default function AccountPage() {
             <div>
               <dt>Account access</dt>
               <dd>
-                {user.roles
-                  .map((role) => roleLabels[role] || role)
-                  .join(' / ')}
+                {isAdmin ? 'Administrator' : user.roles.map((role) => roleLabels[role] || role).join(' / ')}
               </dd>
             </div>
 
@@ -151,34 +154,12 @@ export default function AccountPage() {
               <dd>{formatDate(user.createdAt)}</dd>
             </div>
           </dl>
+          <PersonalProfileForm key={user.id} user={user} />
         </section>
 
-        <section
-          className="account-session"
-          aria-labelledby="professional-access-title"
-        >
-          <div className="account-session__row">
-            <div>
-              <h2 id="professional-access-title">
-                {isDoctor ? 'Your professional access' : 'For healthcare professionals'}
-              </h2>
-
-              <p>
-                {isDoctor
-                  ? 'Your doctor application has been approved. Your personal account remains available under the same sign-in.'
-                  : 'Apply for doctor access or check an existing application. Professional access requires administrator approval.'}
-              </p>
-            </div>
-
-            <Link
-              to="/doctor/application"
-              className="vh-button vh-button--primary flex-shrink-0"
-            >
-              <Stethoscope size={18} aria-hidden="true" />
-              {isDoctor ? 'View application' : 'Doctor application'}
-            </Link>
-          </div>
-        </section>
+        {isDoctor && !isAdmin && <ProfessionalProfileForm />}
+        <AccountSecurity />
+        {!isDoctor && !isAdmin && <ApplicationStatus />}
 
         <section
           className="account-session"

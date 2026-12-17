@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Menu, X } from 'lucide-react';
 
+import { defaultAccountPath } from '../../utils/accountDestination.js';
 import BrandMark from './BrandMark.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 
@@ -13,7 +14,7 @@ const navigationItems = [
 ];
 
 export default function PublicHeader() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const headerRef = useRef(null);
@@ -180,6 +181,7 @@ export default function PublicHeader() {
                 </a>
               </li>
             ))}
+            <li><Link to="/emergency-help" onClick={closeMenu}>Emergency Help</Link></li>
           </ul>
 
           {isCheckingSession ? (
@@ -195,7 +197,7 @@ export default function PublicHeader() {
             <Link
               to={
                 isAuthenticated || status === 'error'
-                  ? '/account'
+                  ? defaultAccountPath(user)
                   : '/login'
               }
               className="vh-button vh-button--primary public-header__action"

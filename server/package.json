@@ -4,23 +4,27 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "node --watch src/server.js",
-    "start": "node src/server.js"
+    "test": "node --test scripts/check-consultation-logic.js scripts/check-consultation-expiry-logic.js scripts/check-zoom-meeting-logic.js scripts/check-symptom-logic.js scripts/check-consultation-ui-timing.js scripts/check-account-overview.js scripts/check-appointment-lifecycle.js scripts/check-symptom-doctors.js scripts/check-guided-symptoms.js scripts/check-doctor-overview.js scripts/check-account-destination.js scripts/check-follow-up-care.js scripts/check-administrator-workspace.js scripts/check-final-regressions.js scripts/check-symptom-presentation.js",
+    "dev": "node ../dev.mjs server",
+    "dev:watch": "node --watch --watch-preserve-output src/server.js",
+    "start": "node src/server.js",
+    "test:integration": "node --test scripts/check-live-integration.js",
+    "seed:demo": "node scripts/seed-postgres-demo.js",
+    "schedule:check": "node scripts/check-schedule-integrity.js"
   },
   "keywords": [],
   "type": "module",
   "private": true,
   "dependencies": {
+    "@sfpy/node-core": "^0.3.7",
     "argon2": "^0.45.1",
-    "connect-mongo": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.5",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.0",
     "express-session": "^1.19.0",
     "helmet": "^8.3.0",
-    "mongoose": "^9.10.3",
+    "pg": "^8.23.1",
     "zod": "^4.6.5"
   }
 }

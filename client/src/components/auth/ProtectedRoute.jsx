@@ -3,7 +3,7 @@ import { useAuth } from '../../hooks/useAuth.js';
 import SessionStatus from './SessionStatus.jsx';
 
 export default function ProtectedRoute() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const location = useLocation();
 
   if (status === 'loading' || status === 'error') {
@@ -24,5 +24,6 @@ export default function ProtectedRoute() {
     );
   }
 
+  if (user?.roles?.includes('admin') && !location.pathname.startsWith('/admin')) return <Navigate to="/admin" replace />;
   return <Outlet />;
 }

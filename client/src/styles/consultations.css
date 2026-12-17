@@ -1,0 +1,208 @@
+.consult-card {
+  min-width: 0;
+  padding: 26px;
+  background: var(--vh-surface, #fff);
+  border: 1px solid var(--vh-border, #dce5eb);
+  border-radius: 18px;
+  box-shadow: 0 8px 28px rgb(22 50 79 / 4%);
+}
+
+.consult-card h2,
+.consult-card h3,
+.consult-card h4 {
+  color: var(--vh-navy, #16324f);
+}
+
+.consult-doctors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.consult-heading,
+.consult-toolbar,
+.consult-pagination,
+.consult-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.consult-heading {
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.consult-toolbar {
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.consult-toolbar > div {
+  width: min(100%, 310px);
+}
+
+.consult-pagination {
+  justify-content: space-between;
+  margin-top: 24px;
+}
+
+.consult-actions {
+  margin-top: 16px;
+}
+
+.consult-subsection,
+.consult-booking {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--vh-border, #dce5eb);
+}
+
+.consult-card fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.consult-card .form-control,
+.consult-card .form-select {
+  min-height: 44px;
+  border-radius: 10px;
+}
+
+.consult-card textarea {
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.consult-card .form-label {
+  color: var(--vh-navy, #16324f);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.consult-card button:disabled,
+.consult-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.consult-card :focus-visible,
+.consult-toolbar :focus-visible,
+.consult-pagination :focus-visible {
+  outline: 3px solid var(--vh-teal, #0f766e);
+  outline-offset: 3px;
+}
+
+.consult-prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+
+.consult-shared-case,
+.consult-note {
+  padding: 18px;
+  border: 1px solid var(--vh-border, #dce5eb);
+  border-radius: 12px;
+  background: #f3f8f7;
+  line-height: 1.7;
+}
+
+.consult-note {
+  color: #41566c;
+  background: #f5f7fa;
+}
+
+.consult-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #edf2f7;
+  color: #3f5268;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.consult-badge--in-progress {
+  background: #fff3d6;
+  color: #805b09;
+}
+
+.consult-badge--completed {
+  background: #e3f4ed;
+  color: #146047;
+}
+
+.consult-badge--no-show {
+  background: #fbe9e9;
+  color: #9b3535;
+}
+
+.consult-summary-section {
+  margin-top: 20px;
+}
+
+.consult-metadata {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.7fr) minmax(0, 1fr);
+  gap: 8px 16px;
+  font-size: 0.85rem;
+}
+
+.consult-metadata dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.consult-slot-list {
+  display: grid;
+  gap: 10px;
+}
+
+.consult-slot {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 16px;
+  color: var(--vh-navy, #16324f);
+  background: #fff;
+  border: 1px solid var(--vh-border, #dce5eb);
+  border-radius: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.consult-slot:hover:not(:disabled),
+.consult-slot.is-selected {
+  border-color: var(--vh-teal, #0f766e);
+  background: #edf8f5;
+}
+
+.consult-slot span {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 767.98px) {
+  .consult-doctors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .consult-card {
+    padding: 20px 16px;
+  }
+
+  .consult-metadata {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .consult-metadata dd {
+    margin-bottom: 10px;
+  }
+}
+.consult-scheduled-time{display:flex;align-items:center;gap:8px;color:#456176;font-size:.88rem;line-height:1.7}.consult-scheduled-time svg{flex-shrink:0;color:#218573}

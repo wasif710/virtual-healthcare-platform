@@ -1,4 +1,5 @@
-import User from '../models/User.js';
+import { administratorRequestAllowed } from '../services/administratorScope.js';
+import { findAccountById } from '../services/accountStore.js';
 import { resolveUserAccess } from '../services/accessService.js';
 
 import {
@@ -56,10 +57,7 @@ export async function requireAuth(req, res, next) {
     );
   }
 
-  // Read stored values without applying defaults to legacy records.
-  const user = await User.findById(userId)
-    .select('+sessionVersion')
-    .lean();
+  const user = await findAccountById(userId);
 
   if (!user) {
     return rejectSession(
@@ -96,6 +94,9 @@ export async function requireAuth(req, res, next) {
 
   req.user = await resolveUserAccess(user);
 
+  if (!administratorRequestAllowed(req.user, req.method, req.originalUrl, req.query)) {
+    return res.status(403).json({ success: false, message: 'Use the Administrator workspace for this account.' });
+  }
   return next();
 }
 

@@ -1,7 +1,7 @@
 import argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
 
-import User from '../models/User.js';
+import { createAccount, findAccountByEmail, updateLastLogin } from './accountStore.js';
 import { AppError } from '../utils/AppError.js';
 import { rotateCsrfToken } from '../middleware/csrfProtection.js';
 import { resolveUserAccess } from './accessService.js';
@@ -36,52 +36,23 @@ export function toPublicUser(user) {
 }
 
 export async function registerUser({ fullName, email, password }) {
-  await User.init();
-
-  const existingUser = await User.exists({ email });
-
-  if (existingUser) {
-    throw new AppError(
-      'An account with this email already exists. Please log in.',
-      409,
-    );
+  const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+  const user = await createAccount({ fullName, email, passwordHash });
+  if (!user) {
+    throw new AppError('An account with this email already exists. Please log in.', 409);
   }
-
-  const passwordHash = await argon2.hash(password, {
-    type: argon2.argon2id,
-  });
-
-  try {
-    return await User.create({
-      fullName,
-      email,
-      passwordHash,
-      roles: ['user'],
-      accountStatus: 'active',
-    });
-  } catch (error) {
-    if (error.code === 11000) {
-      throw new AppError(
-        'An account with this email already exists. Please log in.',
-        409,
-      );
-    }
-
-    throw error;
-  }
+  return user;
 }
 
 export async function verifyCredentials({ email, password }) {
-  const user = await User.findOne({ email })
-    .select('+passwordHash +sessionVersion')
-    .lean();
+  const record = await findAccountByEmail(email, { credentials: true });
+  const { passwordHash: storedHash, ...user } = record ?? {};
 
   const hasPasswordHash =
-    typeof user?.passwordHash === 'string' &&
-    user.passwordHash.startsWith('$argon2');
+    typeof storedHash === 'string' && storedHash.startsWith('$argon2');
 
   const passwordHash = hasPasswordHash
-    ? user.passwordHash
+    ? storedHash
     : await getDummyPasswordHash();
 
   const passwordMatches = await argon2.verify(
@@ -89,7 +60,7 @@ export async function verifyCredentials({ email, password }) {
     password,
   );
 
-  if (!user || !hasPasswordHash || !passwordMatches) {
+  if (!record || !hasPasswordHash || !passwordMatches) {
     throw new AppError('Email or password is incorrect.', 401);
   }
 
@@ -143,18 +114,7 @@ export async function createLoginSession(req, user) {
     const csrfToken = rotateCsrfToken(req);
     const lastLoginAt = new Date();
 
-    const updateResult = await User.updateOne(
-      {
-        _id: user._id,
-        accountStatus: 'active',
-        sessionVersion: user.sessionVersion,
-      },
-      {
-        $set: { lastLoginAt },
-      },
-    );
-
-    if (updateResult.matchedCount !== 1) {
+    if (!(await updateLastLogin(user, lastLoginAt))) {
       throw new AppError(
         'Your account access changed. Please log in again.',
         401,

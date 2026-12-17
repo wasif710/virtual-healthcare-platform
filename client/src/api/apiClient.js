@@ -11,9 +11,10 @@ export class ApiError extends Error {
 async function send(path, { method = 'GET', body, token, signal } = {}) {
   const timeout = AbortSignal.timeout(20000);
   const headers = { Accept: 'application/json' };
+  const binary = body instanceof Blob;
 
   if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
+    headers['Content-Type'] = binary ? body.type : 'application/json';
   }
 
   if (token) {
@@ -28,7 +29,7 @@ async function send(path, { method = 'GET', body, token, signal } = {}) {
       headers,
       credentials: 'include',
       cache: 'no-store',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: binary || body === undefined ? body : JSON.stringify(body),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch (error) {
@@ -45,6 +46,9 @@ async function send(path, { method = 'GET', body, token, signal } = {}) {
   try {
     result = await response.json();
   } catch {
+    if (response.status >= 500) {
+      throw new ApiError('The API is temporarily unavailable. Please try again shortly.', response.status);
+    }
     throw new ApiError(
       'The server returned an unexpected response. Please try again later.',
       response.status,

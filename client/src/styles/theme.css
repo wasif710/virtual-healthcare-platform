@@ -140,6 +140,56 @@ img {
   background: #c6e9e3;
 }
 
+.account-shell__workspace {
+  background: radial-gradient(ellipse at top right, #e6f3f0, transparent 520px), var(--vh-background);
+}
+
+.account-shell__workspace :is(.health-card, .consult-card, .report-panel, .admin-card, .account-profile, .sc-card) {
+  border-color: #d7e5e9;
+  box-shadow: 0 6px 24px rgb(18 48 63 / 6%);
+  overflow-wrap: anywhere;
+}
+
+.account-shell__workspace :is(.form-control, .form-select) {
+  min-height: 44px;
+  border-color: #c4d7de;
+  border-radius: 11px;
+}
+
+.account-shell__workspace :is(.form-control, .form-select):focus {
+  border-color: var(--vh-teal);
+  box-shadow: 0 0 0 .2rem rgb(15 118 110 / 13%);
+}
+
+.account-shell__workspace :is(.account-page__header, .health-page__header) {
+  border-bottom: 1px solid var(--vh-border);
+  padding-bottom: clamp(1rem, 2vw, 1.6rem);
+}
+
+.vh-chart-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: .85rem;
+}
+
+.vh-chart-filters button {
+  padding: .35rem .8rem;
+  min-height: 40px;
+  border: 1px solid #c4d7de;
+  border-radius: var(--vh-radius-pill);
+  background: white;
+  color: var(--vh-navy);
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.vh-chart-filters button[aria-pressed="true"] {
+  color: white;
+  background: var(--vh-teal);
+  border-color: var(--vh-teal);
+}
+
 .vh-container {
   width: min(var(--vh-content-width), calc(100% - 48px));
   margin-inline: auto;

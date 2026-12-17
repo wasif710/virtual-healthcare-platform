@@ -1,20 +1,12 @@
-import User from '../models/User.js';
-import DoctorProfile from '../models/DoctorProfile.js';
+import { getSystemReport } from '../services/adminWorkspaceService.js';
+import { accountCounts } from '../services/accountStore.js';
+import { doctorStatusCounts } from '../services/doctorProfileStore.js';
 
 export async function getAdminOverview(req, res) {
-  const [statusCounts, doctorAccounts, administratorAccounts] =
-    await Promise.all([
-      User.aggregate([
-        {
-          $group: {
-            _id: '$accountStatus',
-            count: { $sum: 1 },
-          },
-        },
-      ]),
-      DoctorProfile.countDocuments({ status: 'approved' }),
-      User.countDocuments({ roles: 'admin' }),
-    ]);
+  const [statusCounts, doctorAccounts] = await Promise.all([
+    accountCounts(),
+    doctorStatusCounts().then((counts) => counts.approved ?? 0),
+  ]);
 
   const accounts = {
     total: 0,
@@ -22,15 +14,16 @@ export async function getAdminOverview(req, res) {
     suspended: 0,
     unclassified: 0,
     doctors: doctorAccounts,
-    administrators: administratorAccounts,
+    administrators: 0,
   };
 
   for (const group of statusCounts) {
     accounts.total += group.count;
+    accounts.administrators += group.admins;
 
-    if (group._id === 'active') {
+    if (group.status === 'active') {
       accounts.active += group.count;
-    } else if (group._id === 'suspended') {
+    } else if (group.status === 'suspended') {
       accounts.suspended += group.count;
     } else {
       accounts.unclassified += group.count;
@@ -39,6 +32,6 @@ export async function getAdminOverview(req, res) {
 
   return res.status(200).json({
     success: true,
-    data: { accounts },
+    data: { accounts, operations: await getSystemReport(req.user) },
   });
 }

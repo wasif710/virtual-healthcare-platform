@@ -13,10 +13,10 @@ export const authApi = {
     return data.user;
   },
 
-  async login({ email, password }) {
+  async login({ email, password, code }) {
     const data = await apiRequest('/auth/login', {
       method: 'POST',
-      body: { email, password },
+      body: { email, password, ...(code ? { code } : {}) },
     });
 
     return data.user;

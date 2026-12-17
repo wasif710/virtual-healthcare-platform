@@ -77,10 +77,10 @@ export default function RegisterPage() {
     }
 
     // Keep passwords exactly as entered, including spaces.
-    if (values.password.length < 12) {
-      errors.password = 'Use at least 12 characters for your password.';
-    } else if (values.password.length > 128) {
-      errors.password = 'Password cannot exceed 128 characters.';
+    if (values.password.length < 8) {
+      errors.password = 'Use at least 8 characters for your password.';
+    } else if (values.password.length > 17) {
+      errors.password = 'Password cannot exceed 17 characters.';
     }
 
     if (!values.confirmPassword) {
@@ -204,12 +204,12 @@ export default function RegisterPage() {
           type="password"
           autoComplete="new-password"
           placeholder="Create a password"
-          hint="Use 12–128 characters. A long, unique passphrase works well."
+          hint="Use 8–17 characters."
           value={values.password}
           onChange={handleChange}
           error={fieldErrors.password}
           disabled={isSubmitting}
-          maxLength={128}
+          maxLength={17}
           required
         />
 
@@ -223,7 +223,7 @@ export default function RegisterPage() {
           onChange={handleChange}
           error={fieldErrors.confirmPassword}
           disabled={isSubmitting}
-          maxLength={128}
+          maxLength={17}
           required
         />
 

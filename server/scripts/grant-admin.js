@@ -1,10 +1,9 @@
 import 'dotenv/config';
-import mongoose from 'mongoose';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 
-import { connectDatabase } from '../src/config/db.js';
-import User from '../src/models/User.js';
+import { closePostgres, connectPostgres } from '../src/config/postgres.js';
+import { findAccountByEmail, grantAdministrator } from '../src/services/accountStore.js';
 
 async function main() {
   const terminal = createInterface({
@@ -24,9 +23,9 @@ async function main() {
       return;
     }
 
-    await connectDatabase();
+    if (!(await connectPostgres())) throw new Error('PostgreSQL is required.');
 
-    const user = await User.findOne({ email });
+    const user = await findAccountByEmail(email);
 
     if (!user) {
       console.log(
@@ -63,21 +62,7 @@ async function main() {
     }
 
     // Update the role and invalidate previous sessions atomically.
-    const updatedUser = await User.findOneAndUpdate(
-      {
-        _id: user._id,
-        accountStatus: 'active',
-        roles: { $ne: 'admin' },
-      },
-      {
-        $addToSet: { roles: 'admin' },
-        $inc: { sessionVersion: 1 },
-      },
-      {
-        new: true,
-        runValidators: true,
-      },
-    );
+    const updatedUser = await grantAdministrator(user);
 
     if (!updatedUser) {
       console.log(
@@ -90,12 +75,12 @@ async function main() {
     console.log('Refresh the website and log in again.');
   } finally {
     terminal.close();
-    await mongoose.disconnect();
+    await closePostgres();
   }
 }
 
 main().catch((error) => {
   console.error(`Admin setup failed: ${error.name}`);
-  console.error('Check your MongoDB service and server/.env settings.');
+  console.error('Check your PostgreSQL service and server/.env settings.');
   process.exitCode = 1;
 });

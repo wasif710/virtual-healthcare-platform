@@ -1,0 +1,15 @@
+{
+  "data": {
+    "token": "track_sanitized-reporter-fixture",
+    "environment": "sandbox",
+    "state": "TRACKER_ENDED",
+    "client": {
+      "token": "client_sanitized-reporter-fixture",
+      "api_key": "synthetic-sandbox-api",
+      "name": "Synthetic merchant"
+    },
+    "purchase_totals": {
+      "quote_amount": { "currency": "PKR", "amount": 50000 }
+    }
+  }
+}

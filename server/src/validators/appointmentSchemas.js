@@ -6,7 +6,7 @@ import {
   MAX_CONSULTATION_FEE_PKR,
   MAX_SLOTS_PER_REQUEST,
   PUBLISH_WINDOW_MS,
-  SLOT_DURATION_MS,
+  SLOT_START_INCREMENT_MS,
 } from '../constants/appointmentRules.js';
 
 const slotInputSchema = z
@@ -30,21 +30,21 @@ const slotInputSchema = z
     // Invalid date strings are already rejected by the field schema.
     if (!Number.isFinite(startsAt)) return;
 
-    const now = Date.now();
-
-    if (startsAt % SLOT_DURATION_MS !== 0) {
+    if (startsAt % SLOT_START_INCREMENT_MS !== 0) {
       context.addIssue({
         code: 'custom',
         path: ['startsAt'],
-        message: 'Choose a start time on the hour or half hour.',
+        message: 'Choose a start time in 5-minute increments.',
       });
     }
+
+    const now = Date.now();
 
     if (startsAt < now + BOOKING_NOTICE_MS) {
       context.addIssue({
         code: 'custom',
         path: ['startsAt'],
-        message: 'Publish a slot at least 30 minutes in the future.',
+        message: 'Publish a slot at least 5 minutes in the future.',
       });
     }
 
@@ -104,8 +104,19 @@ export const publishSlotsSchema = z
 export const bookAppointmentSchema = z
   .object({
     reason: z.string().trim().min(10).max(1000),
+    caseId: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
+    shareCase: z.boolean().default(false),
   })
-  .strict();
+  .strict()
+  .superRefine((input, context) => {
+    if (Boolean(input.caseId) !== input.shareCase) {
+      context.addIssue({
+        code: 'custom',
+        path: ['caseId'],
+        message: 'Select a case and confirm sharing it with the booked doctor.',
+      });
+    }
+  });
 
 export const cancelAppointmentSchema = z
   .object({

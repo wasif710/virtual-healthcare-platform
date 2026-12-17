@@ -50,11 +50,12 @@ export function findDoctors({
   );
 }
 
-export function getDoctorSlots(profileId, { page = 1, signal } = {}) {
+export function getDoctorSlots(profileId, { page = 1, startsBefore, signal } = {}) {
   return apiRequest(
     `/appointments/doctors/${encodeURIComponent(profileId)}/slots?${queryString({
       page,
       limit: 20,
+      startsBefore,
     })}`,
     { signal },
   );
@@ -70,9 +71,9 @@ export function bookSlot(slotId, reason) {
   );
 }
 
-export function getMyAppointments({ page = 1, signal } = {}) {
+export function getMyAppointments({ page = 1, status, from, through, signal } = {}) {
   return apiRequest(
-    `/appointments/mine?${queryString({ page, limit: 20 })}`,
+    `/appointments/mine?${queryString({ page, limit: 20, status, from, through })}`,
     { signal },
   );
 }
@@ -84,5 +85,11 @@ export function cancelBooking(slotId, bookingId, cancellationReason) {
       method: 'POST',
       body: { cancellationReason },
     },
+  );
+}
+export function reopenSlot(slotId) {
+  return apiRequest(
+    `/appointments/availability/${encodeURIComponent(slotId)}/reopen`,
+    { method: 'POST' },
   );
 }

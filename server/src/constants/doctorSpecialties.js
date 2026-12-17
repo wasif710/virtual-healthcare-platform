@@ -3,6 +3,7 @@ export const DOCTOR_SPECIALTIES = [
   { value: 'family-medicine', label: 'Family Medicine' },
   { value: 'internal-medicine', label: 'Internal Medicine' },
   { value: 'cardiology', label: 'Cardiology' },
+  { value: 'oncology', label: 'Oncology' },
   { value: 'dermatology', label: 'Dermatology' },
   { value: 'endocrinology', label: 'Endocrinology' },
   { value: 'gastroenterology', label: 'Gastroenterology' },

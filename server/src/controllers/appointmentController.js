@@ -1,6 +1,9 @@
 import * as appointmentService from '../services/appointmentService.js';
+import { createZoomMeeting } from '../services/zoomMeetingService.js';
 import { DOCTOR_SPECIALTY_VALUES } from '../constants/doctorSpecialties.js';
 import { AppError } from '../utils/AppError.js';
+import { z } from 'zod';
+import { parseHistoryRange } from '../validators/historyRange.js';
 
 function positiveInteger(value, fallback, maximum) {
   if (value === undefined) return fallback;
@@ -53,9 +56,11 @@ export async function findDoctors(req, res) {
 }
 
 export async function getDoctorSlots(req, res) {
+  const parsed = z.iso.datetime({ offset: true }).optional().safeParse(req.query.startsBefore);
+  if (!parsed.success) throw new AppError('Choose a valid slot cutoff.', 400);
   const data = await appointmentService.getAvailableSlots(
     req.params.profileId,
-    pagination(req.query),
+    { ...pagination(req.query), before: parsed.data ? new Date(parsed.data) : null },
   );
 
   return res.json({ success: true, data });
@@ -101,11 +106,12 @@ export async function createBooking(req, res) {
     req.user._id,
     req.params.slotId,
     req.validatedBody,
+    { provisionMeeting: createZoomMeeting },
   );
 
   return res.status(201).json({
     success: true,
-    message: 'Your appointment is confirmed.',
+    message: data.appointment.bookingStatus === 'held' ? 'Your slot is held while you complete payment.' : 'Your appointment is confirmed.',
     data,
   });
 }
@@ -126,10 +132,26 @@ export async function cancelMyBooking(req, res) {
 }
 
 export async function listMyAppointments(req, res) {
+  const status = req.query.status ?? 'all';
+  if (!['all', 'scheduled', 'in-progress', 'completed', 'no-show', 'cancelled', 'held', 'expired'].includes(status)) {
+    throw new AppError('Choose a valid appointment status.', 400);
+  }
   const data = await appointmentService.getMyAppointments(
     req.user._id,
-    pagination(req.query),
+    { ...pagination(req.query), ...parseHistoryRange(req.query), status },
   );
 
-  return res.json({ success: true, data });
+  return res.json({ success: true, data: { ...data, serverNow: new Date().toISOString() } });
+}
+export async function reopenMySlot(req, res) {
+  const data = await appointmentService.reopenSlot(
+    req.user._id,
+    req.params.slotId,
+  );
+
+  return res.json({
+    success: true,
+    message: 'Slot reopened and available for booking.',
+    data,
+  });
 }

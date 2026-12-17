@@ -1,14 +1,12 @@
-import DoctorProfile from '../models/DoctorProfile.js';
-import User from '../models/User.js';
+import { doctorApplications, findDoctorProfile, reviewDoctorProfile, saveDoctorApplication, updateApprovedProfile } from './doctorProfileStore.js';
+import { isActiveAccount } from './accountStore.js';
 import { AppError } from '../utils/AppError.js';
 
 // Explicit response fields keep internal verification notes private.
 function toApplication(profile, includePrivateNotes = false) {
   return {
     id: profile._id.toString(),
-    userId: profile.user._id
-      ? profile.user._id.toString()
-      : profile.user.toString(),
+    userId: profile.user.toString(),
     professionalName: profile.professionalName,
     registrationNumber: profile.registrationNumber,
     specialty: profile.specialty,
@@ -20,11 +18,13 @@ function toApplication(profile, includePrivateNotes = false) {
     biography: profile.biography,
     status: profile.status,
     applicationVersion: profile.applicationVersion,
-    submittedAt: profile.submittedAt,
+    profileEditVersion: profile.profileEditVersion,
+    visitPracticeLocation: profile.visitPracticeLocation,
+    submittedAt: new Date(profile.submittedAt),
     reviewHistory: profile.reviewHistory.map((review) => ({
       applicationVersion: review.applicationVersion,
       decision: review.decision,
-      reviewedAt: review.reviewedAt,
+      reviewedAt: new Date(review.reviewedAt),
       feedback: review.feedback,
       ...(includePrivateNotes
         ? {
@@ -43,28 +43,19 @@ function validateApplicationId(id) {
 }
 
 export async function getOwnApplication(userId) {
-  const profile = await DoctorProfile.findOne({ user: userId });
+  const profile = await findDoctorProfile({ userId });
 
   return profile ? toApplication(profile) : null;
 }
 
+export async function editProfessionalProfile(user, input) {
+  const updated = await updateApprovedProfile(user, input);
+  if (!updated) throw new AppError('The approved profile changed. Reload it before saving.', 409);
+  return toApplication(updated);
+}
+
 export async function submitApplication(userId, input) {
-  await DoctorProfile.init();
-
-  // Pick allowed fields rather than copying the request into MongoDB.
-  const details = {
-    professionalName: input.professionalName,
-    registrationNumber: input.registrationNumber,
-    specialty: input.specialty,
-    qualification: input.qualification,
-    experienceYears: input.experienceYears,
-    phone: input.phone,
-    city: input.city,
-    workplace: input.workplace,
-    biography: input.biography,
-  };
-
-  const existing = await DoctorProfile.findOne({ user: userId });
+  const existing = await findDoctorProfile({ userId });
 
   if (existing?.status === 'approved') {
     throw new AppError(
@@ -80,105 +71,34 @@ export async function submitApplication(userId, input) {
     );
   }
 
-  if (existing) {
-    // Preserve past decisions when a rejected applicant resubmits.
-    const updated = await DoctorProfile.findOneAndUpdate(
-      {
-        _id: existing._id,
-        user: userId,
-        status: 'rejected',
-        applicationVersion: existing.applicationVersion,
-      },
-      {
-        $set: {
-          ...details,
-          status: 'pending',
-          submittedAt: new Date(),
-        },
-        $inc: { applicationVersion: 1 },
-      },
-      {
-        new: true,
-        runValidators: true,
-      },
-    );
-
-    if (!updated) {
-      throw new AppError(
-        'Your application changed. Refresh before trying again.',
-        409,
-      );
-    }
-
-    return {
-      created: false,
-      application: toApplication(updated),
-    };
+  const saved = await saveDoctorApplication(userId, input, existing);
+  if (!saved) {
+    throw new AppError(existing
+      ? 'Your application changed. Refresh before trying again.'
+      : 'An application already exists for your account. Refresh the page.', 409);
   }
-
-  try {
-    const profile = await DoctorProfile.create({
-      ...details,
-      user: userId,
-      status: 'pending',
-      applicationVersion: 1,
-    });
-
-    return {
-      created: true,
-      application: toApplication(profile),
-    };
-  } catch (error) {
-    if (error.code === 11000) {
-      throw new AppError(
-        'An application already exists for your account. Refresh the page.',
-        409,
-      );
-    }
-
-    throw error;
-  }
+  return { created: !existing, application: toApplication(saved) };
 }
 
 export async function listApplications({ status, page, limit }) {
-  const filter = status === 'all' ? {} : { status };
-
-  const [profiles, total] = await Promise.all([
-    DoctorProfile.find(filter)
-      .select('+reviewHistory.verificationNotes')
-      .populate('user', 'fullName email accountStatus')
-      .sort({ submittedAt: 1, _id: 1 })
-      .skip((page - 1) * limit)
-      .limit(limit),
-    DoctorProfile.countDocuments(filter),
-  ]);
-
+  const { records, total } = await doctorApplications({ status, page, limit });
   return {
-    // A missing account must not crash the review queue.
-    applications: profiles
-      .filter((profile) => profile.user)
-      .map((profile) => ({
-        ...toApplication(profile, true),
-        applicant: {
-          fullName: profile.user.fullName,
-          email: profile.user.email,
-          accountStatus: profile.user.accountStatus,
-        },
-      })),
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-    },
+    applications: records.map((application) => ({
+      ...toApplication(application, true),
+      applicant: {
+        fullName: application.applicantName,
+        email: application.applicantEmail,
+        accountStatus: application.applicantStatus,
+      },
+    })),
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
 }
 
 export async function reviewApplication(applicationId, reviewerId, input) {
   validateApplicationId(applicationId);
-  await DoctorProfile.init();
 
-  const profile = await DoctorProfile.findById(applicationId);
+  const profile = await findDoctorProfile({ id: applicationId });
 
   if (!profile) {
     throw new AppError('Application not found.', 404);
@@ -201,10 +121,7 @@ export async function reviewApplication(applicationId, reviewerId, input) {
     );
   }
 
-  const applicantIsActive = await User.exists({
-    _id: profile.user,
-    accountStatus: 'active',
-  });
+  const applicantIsActive = await isActiveAccount(profile.user);
 
   if (!applicantIsActive) {
     throw new AppError(
@@ -223,22 +140,7 @@ export async function reviewApplication(applicationId, reviewerId, input) {
   };
 
   try {
-    // Decision and review history are written atomically in one document.
-    const updated = await DoctorProfile.findOneAndUpdate(
-      {
-        _id: applicationId,
-        status: 'pending',
-        applicationVersion: input.applicationVersion,
-      },
-      {
-        $set: { status: input.decision },
-        $push: { reviewHistory: review },
-      },
-      {
-        new: true,
-        runValidators: true,
-      },
-    ).select('+reviewHistory.verificationNotes');
+    const updated = await reviewDoctorProfile(profile, review);
 
     if (!updated) {
       throw new AppError(
@@ -249,7 +151,7 @@ export async function reviewApplication(applicationId, reviewerId, input) {
 
     return toApplication(updated, true);
   } catch (error) {
-    if (error.code === 11000) {
+    if (error.code === '23505' && error.constraint === 'unique_approved_registration') {
       throw new AppError(
         'This registration number already belongs to an approved profile.',
         409,

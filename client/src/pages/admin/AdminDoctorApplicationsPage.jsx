@@ -1,5 +1,6 @@
+import AdminHeader from '../../components/admin/AdminHeader.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+
 import * as doctorApi from '../../api/doctorApi.js';
 
 const statusOptions = [
@@ -309,21 +310,9 @@ function AdminDoctorApplicationsPage() {
   const totalPages = Math.max(1, Math.ceil(result.total / 20));
 
   return (
-    <main id="main-content" className="account-page">
+    <main id="main-content" className="account-page admin-workspace" tabIndex={-1} aria-labelledby="applications-title">
       <div className="vh-container">
-        <header className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
-          <div>
-            <p className="text-secondary mb-2">Administration</p>
-            <h1 className="h2">Doctor applications</h1>
-            <p className="text-secondary mb-0">
-              Review professional details and manage doctor access.
-            </p>
-          </div>
-
-          <Link to="/admin" className="btn btn-outline-secondary">
-            Back to administration
-          </Link>
-        </header>
+        <AdminHeader id="applications-title" title="Doctor Applications" description="Verify professional credentials and record an approval or rejection with clear feedback for the applicant." />
 
         {notice && (
           <div className="alert alert-success" role="status">

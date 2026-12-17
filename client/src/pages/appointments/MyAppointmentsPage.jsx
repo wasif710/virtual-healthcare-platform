@@ -1,14 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
+import { appointmentDisplay } from '../../utils/appointmentLifecycle.js';
+
 import * as appointmentApi from '../../api/appointmentApi.js';
+import HistoryDateFilters from '../../components/reports/HistoryDateFilters.jsx';
+import HistoryNavigation from '../../components/reports/HistoryNavigation.jsx';
 
 import {
   formatAppointmentTime,
   formatConsultationFee,
 } from '../../utils/appointmentFormatters.js';
 
-function AppointmentCard({ appointment, onCancelled }) {
+const bookingFilters = {
+  all: 'All statuses', scheduled: 'Scheduled', 'in-progress': 'In progress', completed: 'Completed',
+  'no-show': 'Marked as no-show', cancelled: 'Cancelled', held: 'Held for payment', expired: 'Payment hold expired',
+};
+
+function AppointmentCard({ appointment, onCancelled, now }) {
+  const display = appointmentDisplay(appointment, now);
   const [showCancellation, setShowCancellation] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -19,7 +29,7 @@ function AppointmentCard({ appointment, onCancelled }) {
   async function handleCancellation(event) {
     event.preventDefault();
 
-    if (submittingRef.current) return;
+    if (submittingRef.current || !display.canCancel) return;
 
     if (reason.trim().length < 10) {
       setError('Please provide a cancellation reason of at least 10 characters.');
@@ -61,16 +71,17 @@ function AppointmentCard({ appointment, onCancelled }) {
         </div>
 
         <span
-          className={`badge align-self-start ${
-            appointment.bookingStatus === 'cancelled'
-              ? 'text-bg-secondary'
-              : 'text-bg-success'
-          }`}
+          className="report-status align-self-start"
+          data-status={appointment.consultationStatus || appointment.bookingStatus}
         >
-          {appointment.bookingStatus}
+          {display.label}
         </span>
       </div>
 
+      {appointment.bookingStatus === 'confirmed' && appointment.consultationStatus === 'scheduled' &&
+        Date.parse(appointment.startsAt) > now && Date.parse(appointment.startsAt) - now <= 86400000 && (
+          <p className="alert alert-info" role="status">Reminder: your consultation is within the next 24 hours.</p>
+        )}
       {appointment.clinicAddress && (
         <p className="text-break">
           <strong>Clinic:</strong> {appointment.clinicAddress}
@@ -81,6 +92,14 @@ function AppointmentCard({ appointment, onCancelled }) {
         <strong>Consultation reason:</strong> {appointment.reason}
       </p>
 
+      <div className="d-flex flex-wrap gap-2 mb-3">
+        <Link className="vh-button vh-button--outline" to={`/payments?bookingId=${appointment.bookingId}`}>
+          {appointment.bookingStatus === 'held' ? 'Continue to payment' : 'Payment, insurance & appointment options'}
+        </Link>
+        {appointment.bookingStatus === 'confirmed' && <Link className="vh-button vh-button--outline"
+          to={`/consultations?slotId=${appointment.slotId}&bookingId=${appointment.bookingId}`}>Open consultation details</Link>}
+      </div>
+
       {appointment.bookingStatus === 'cancelled' ? (
         <p className="text-secondary mb-0 text-break">
           <strong>Cancellation reason:</strong>{' '}
@@ -89,11 +108,10 @@ function AppointmentCard({ appointment, onCancelled }) {
       ) : (
         <>
           <p className="small text-secondary">
-            Cancellation is available before the appointment start time.
-            A confirmed booking does not indicate completed treatment or payment.
+            {display.message}
           </p>
 
-          {!showCancellation && (
+          {display.canCancel && !showCancellation && (
             <button
               type="button"
               className="btn btn-outline-danger"
@@ -103,7 +121,7 @@ function AppointmentCard({ appointment, onCancelled }) {
             </button>
           )}
 
-          {showCancellation && (
+          {display.canCancel && showCancellation && (
             <form onSubmit={handleCancellation} className="border-top pt-3">
               {error && (
                 <div className="alert alert-danger" role="alert">
@@ -155,9 +173,19 @@ function AppointmentCard({ appointment, onCancelled }) {
 }
 
 export default function MyAppointmentsPage() {
+  const [now, setNow] = useState(Date.now);
+  const clock = useRef(null);
+  useEffect(() => {
+    const update = () => setNow(clock.current ? clock.current.server + performance.now() - clock.current.monotonic : Date.now());
+    const timer = setInterval(update, 1000);
+    window.addEventListener('focus', update);
+    return () => { clearInterval(timer); window.removeEventListener('focus', update); };
+  }, []);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [notice, setNotice] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [dates, setDates] = useState({ from: '', through: '' });
 
   const [result, setResult] = useState({
     status: 'loading',
@@ -177,15 +205,21 @@ export default function MyAppointmentsPage() {
       try {
         const data = await appointmentApi.getMyAppointments({
           page,
+          status: statusFilter,
+          ...dates,
           signal: controller.signal,
         });
 
         if (controller.signal.aborted) return;
 
+        clock.current = { server: Date.parse(data.serverNow) || Date.now(), monotonic: performance.now() };
+        const totalPages = Math.max(1, data.pagination.totalPages);
+        if (page > totalPages) { setPage(totalPages); return; }
+        setNow(clock.current.server);
         setResult({
           status: 'ready',
           appointments: data.appointments,
-          totalPages: Math.max(1, data.pagination.totalPages),
+          totalPages,
           error: '',
         });
       } catch (error) {
@@ -203,7 +237,7 @@ export default function MyAppointmentsPage() {
     void loadAppointments();
 
     return () => controller.abort();
-  }, [page, refreshKey]);
+  }, [page, refreshKey, statusFilter, dates]);
 
   function refresh(nextPage = page) {
     setPage(nextPage);
@@ -248,6 +282,18 @@ export default function MyAppointmentsPage() {
           </div>
         </header>
 
+        <HistoryNavigation />
+        <section className="report-panel mb-3" aria-label="Appointment filters">
+          <div className="report-toolbar mb-0">
+            <label className="report-filter">Appointment status<select className="form-select" value={statusFilter} onChange={(event) => {
+              setStatusFilter(event.target.value);
+              refresh(1);
+            }}>{Object.entries(bookingFilters).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <HistoryDateFilters {...dates} onApply={(range) => { setDates(range); refresh(1); }} />
+          </div>
+          <p className="small">Appointment dates use Pakistan time.</p>
+        </section>
+
         {notice && (
           <div className="alert alert-success" role="status">
             {notice}
@@ -268,9 +314,9 @@ export default function MyAppointmentsPage() {
           <>
             {result.appointments.length === 0 && (
               <section className="account-profile p-4">
-                <h2 className="h5">No appointments yet</h2>
+                <h2 className="h5">{statusFilter !== 'all' || dates.from || dates.through ? 'No appointments match these filters' : 'No appointments yet'}</h2>
                 <p className="text-secondary mb-0">
-                  Choose a doctor and an available time to book a consultation.
+                  {statusFilter !== 'all' || dates.from || dates.through ? 'Change the status or clear the dates to see other appointments.' : 'Choose a doctor and an available time to book a consultation.'}
                 </p>
               </section>
             )}
@@ -279,6 +325,7 @@ export default function MyAppointmentsPage() {
               <AppointmentCard
                 key={appointment.bookingId}
                 appointment={appointment}
+                now={now}
                 onCancelled={() => {
                   setNotice('Your appointment has been cancelled.');
                   refresh();
@@ -286,7 +333,7 @@ export default function MyAppointmentsPage() {
               />
             ))}
 
-            <nav
+            {result.totalPages > 1 && <nav
               className="d-flex justify-content-between align-items-center gap-3 mt-4"
               aria-label="Appointment pages"
             >
@@ -309,7 +356,7 @@ export default function MyAppointmentsPage() {
               >
                 Next
               </button>
-            </nav>
+            </nav>}
           </>
         )}
       </div>

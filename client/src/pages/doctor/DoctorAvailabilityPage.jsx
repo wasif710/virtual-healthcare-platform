@@ -1,11 +1,22 @@
+import WorkspaceHeader from '../../components/doctor/WorkspaceHeader.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+
 import { CalendarDays, RefreshCw } from 'lucide-react';
 
 import * as appointmentApi from '../../api/appointmentApi.js';
+import DoctorSlotActions from '../../components/doctor/DoctorSlotActions.jsx';
+import { DoctorReschedules } from '../../components/appointments/PaidAppointmentActions.jsx';
 
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const HALF_HOUR_MS = 30 * 60 * 1000;
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
+
+const statusClasses = {
+  available: 'text-bg-success',
+  booked: 'text-bg-primary',
+  held: 'text-bg-warning',
+  withdrawn: 'text-bg-secondary',
+};
 
 const dateFormatter = new Intl.DateTimeFormat('en-PK', {
   timeZone: 'Asia/Karachi',
@@ -74,7 +85,7 @@ function PublishSlotsForm({ onPublished }) {
     setError('');
     setResults([]);
 
-    // An explicit offset prevents browser timezone differences.
+    // Interpret the entered time as Pakistan time, not browser local time.
     const startsAt = new Date(
       `${values.date}T${values.time}:00+05:00`,
     ).getTime();
@@ -85,9 +96,9 @@ function PublishSlotsForm({ onPublished }) {
 
     if (
       !Number.isFinite(startsAt) ||
-      startsAt % HALF_HOUR_MS !== 0
+      startsAt % FIVE_MINUTES_MS !== 0
     ) {
-      setError('Choose a start time on the hour or half hour.');
+      setError('Choose a start time in 5-minute increments.');
       return;
     }
 
@@ -97,11 +108,11 @@ function PublishSlotsForm({ onPublished }) {
     }
 
     if (
-      startsAt < now + HALF_HOUR_MS ||
+      startsAt < now + FIVE_MINUTES_MS ||
       startsAt + (count - 1) * HALF_HOUR_MS > now + SIXTY_DAYS_MS
     ) {
       setError(
-        'Slots must start at least 30 minutes from now and within the next 60 days.',
+        'Slots must start at least 5 minutes from now and within the next 60 days.',
       );
       return;
     }
@@ -145,7 +156,7 @@ function PublishSlotsForm({ onPublished }) {
           'Publishing could not be confirmed. Refresh your schedule.',
       );
 
-      // A interrupted request may have saved some of the requested slots.
+      // An interrupted request may have saved some slots.
       onPublished();
     } finally {
       submittingRef.current = false;
@@ -154,8 +165,13 @@ function PublishSlotsForm({ onPublished }) {
   }
 
   return (
-    <section className="account-profile p-4 p-lg-5">
-      <h2 className="h4">Publish consultation slots</h2>
+    <section
+      className="account-profile p-4 p-lg-5"
+      aria-labelledby="publish-slots-title"
+    >
+      <h2 id="publish-slots-title" className="h4">
+        Publish consultation slots
+      </h2>
 
       <p className="text-secondary mb-4">
         Each consultation lasts 30 minutes. Published slots can be booked
@@ -195,14 +211,15 @@ function PublishSlotsForm({ onPublished }) {
                 className="form-control"
                 type="time"
                 name="time"
-                step={1800}
+                step={300}
                 required
                 aria-describedby="slot-time-help"
                 value={values.time}
                 onChange={handleChange}
               />
               <div id="slot-time-help" className="form-text">
-                Pakistan time (UTC+05:00).
+                Choose any 5-minute increment, such as 7:50 PM. Pakistan time
+                (UTC+05:00).
               </div>
             </div>
 
@@ -219,10 +236,11 @@ function PublishSlotsForm({ onPublished }) {
                 max={20}
                 step={1}
                 required
+                aria-describedby="slot-count-help"
                 value={values.count}
                 onChange={handleChange}
               />
-              <div className="form-text">
+              <div id="slot-count-help" className="form-text">
                 Example: 4 slots cover two hours.
               </div>
             </div>
@@ -306,7 +324,8 @@ function PublishSlotsForm({ onPublished }) {
                 }`}
               >
                 <strong>
-                  {formatDate(result.startsAt)} at {formatTime(result.startsAt)}
+                  {formatDate(result.startsAt)} at{' '}
+                  {formatTime(result.startsAt)}
                 </strong>
                 {' - '}
                 {result.outcome === 'published'
@@ -324,12 +343,6 @@ function PublishSlotsForm({ onPublished }) {
 export default function DoctorAvailabilityPage() {
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [pendingWithdrawal, setPendingWithdrawal] = useState(null);
-  const [isWithdrawing, setIsWithdrawing] = useState(false);
-  const [actionError, setActionError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const withdrawingRef = useRef(false);
 
   const [schedule, setSchedule] = useState({
     status: 'loading',
@@ -378,13 +391,13 @@ export default function DoctorAvailabilityPage() {
   }, [page, refreshKey]);
 
   function refreshSchedule() {
-    setPendingWithdrawal(null);
     setSchedule({
       status: 'loading',
       slots: [],
       totalPages: 1,
       error: '',
     });
+
     setRefreshKey((previous) => previous + 1);
   }
 
@@ -393,57 +406,24 @@ export default function DoctorAvailabilityPage() {
     refreshSchedule();
   }
 
-  async function confirmWithdrawal() {
-    if (!pendingWithdrawal || withdrawingRef.current) return;
-
-    withdrawingRef.current = true;
-    setIsWithdrawing(true);
-    setActionError('');
-    setNotice('');
-
-    try {
-      await appointmentApi.withdrawSlot(pendingWithdrawal.id);
-      setNotice('The slot has been withdrawn and is no longer bookable.');
-      refreshSchedule();
-    } catch (error) {
-      setActionError(
-        error.message || 'Could not confirm the withdrawal. Refresh your schedule.',
-      );
-      refreshSchedule();
-    } finally {
-      withdrawingRef.current = false;
-      setIsWithdrawing(false);
-    }
-  }
-
   return (
     <main
       id="main-content"
-      className="account-page"
+      className="account-page doctor-workspace"
       tabIndex={-1}
       aria-labelledby="availability-title"
     >
       <div className="vh-container">
-        <header className="account-page__header">
-          <div>
-            <p className="account-page__eyebrow">Doctor Management</p>
-            <h1 id="availability-title">My availability</h1>
-            <p className="account-page__description">
-              Publish consultation times and review your upcoming schedule.
-              All times are shown in Pakistan time.
-            </p>
-          </div>
-
-          <Link to="/account" className="vh-button vh-button--outline">
-            My account
-          </Link>
-        </header>
-
+        <WorkspaceHeader id="availability-title" title="My Availability" description="Publish consultation times, review your bookings and keep your schedule up to date. All published times are shown in Pakistan time." icon={CalendarDays} />
+        <div className="workspace-info">Publish your online or in-person consultation times below. Booked appointments require a cancellation reason; unbooked slots can be withdrawn or reopened.</div>
+        {schedule.status === 'ready' && <><p className="workspace-note">Upcoming schedule on this page</p><div className="workspace-summary"><div><strong>{schedule.slots.filter((slot) => slot.status === 'available').length}</strong><span>Available to book</span></div><div><strong>{schedule.slots.filter((slot) => slot.status === 'booked').length}</strong><span>Patient bookings</span></div><div><strong>{schedule.slots.filter((slot) => slot.status === 'withdrawn').length}</strong><span>Withdrawn times</span></div></div></>}
         <PublishSlotsForm onPublished={refreshSchedule} />
+        <DoctorReschedules onChanged={refreshSchedule} />
 
         <section
           className="account-session mt-4"
           aria-labelledby="schedule-title"
+          aria-busy={schedule.status === 'loading'}
         >
           <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
@@ -451,7 +431,8 @@ export default function DoctorAvailabilityPage() {
                 Upcoming schedule
               </h2>
               <p className="text-secondary mb-0">
-                Withdrawals apply to unbooked slots only.
+                Withdraw unbooked slots, reopen withdrawn times or cancel
+                booked appointments with a reason.
               </p>
             </div>
 
@@ -459,57 +440,12 @@ export default function DoctorAvailabilityPage() {
               type="button"
               className="vh-button vh-button--outline"
               onClick={refreshSchedule}
-              disabled={schedule.status === 'loading' || isWithdrawing}
+              disabled={schedule.status === 'loading'}
             >
               <RefreshCw size={18} aria-hidden="true" />
               Refresh schedule
             </button>
           </div>
-
-          {notice && (
-            <div className="alert alert-success" role="status">
-              {notice}
-            </div>
-          )}
-
-          {actionError && (
-            <div className="alert alert-danger" role="alert">
-              {actionError}
-            </div>
-          )}
-
-          {pendingWithdrawal && (
-            <div className="alert alert-warning">
-              <p>
-                Withdraw the slot on{' '}
-                <strong>
-                  {formatDate(pendingWithdrawal.startsAt)} at{' '}
-                  {formatTime(pendingWithdrawal.startsAt)}
-                </strong>
-                ? It will no longer accept bookings.
-              </p>
-
-              <div className="d-flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  onClick={confirmWithdrawal}
-                  disabled={isWithdrawing}
-                >
-                  {isWithdrawing ? 'Withdrawing...' : 'Confirm withdrawal'}
-                </button>
-
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={() => setPendingWithdrawal(null)}
-                  disabled={isWithdrawing}
-                >
-                  Keep slot
-                </button>
-              </div>
-            </div>
-          )}
 
           {schedule.status === 'loading' && (
             <p role="status">Loading your schedule...</p>
@@ -526,7 +462,9 @@ export default function DoctorAvailabilityPage() {
               {schedule.slots.length === 0 ? (
                 <div className="border rounded-4 p-4 text-center">
                   <CalendarDays size={32} aria-hidden="true" />
-                  <h3 className="h5 mt-3">No upcoming slots on this page</h3>
+                  <h3 className="h5 mt-3">
+                    No upcoming slots on this page
+                  </h3>
                   <p className="text-secondary mb-0">
                     Publish consultation times using the form above.
                   </p>
@@ -557,12 +495,17 @@ export default function DoctorAvailabilityPage() {
                               {formatDate(slot.startsAt)}
                             </span>
                             <span className="small text-secondary">
-                              {formatTime(slot.startsAt)} - {formatTime(slot.endsAt)}
+                              {formatTime(slot.startsAt)}
+                              {' - '}
+                              {formatTime(slot.endsAt)}
                             </span>
                           </td>
 
                           <td>
-                            {slot.mode === 'online' ? 'Online' : 'In person'}
+                            {slot.mode === 'online'
+                              ? 'Online'
+                              : 'In person'}
+
                             {slot.clinicAddress && (
                               <span className="d-block small text-secondary text-break">
                                 {slot.clinicAddress}
@@ -577,46 +520,19 @@ export default function DoctorAvailabilityPage() {
                           <td>
                             <span
                               className={`badge ${
-                                slot.status === 'available'
-                                  ? 'text-bg-success'
-                                  : slot.status === 'booked'
-                                    ? 'text-bg-primary'
-                                    : 'text-bg-secondary'
+                                statusClasses[slot.status] ||
+                                'text-bg-secondary'
                               }`}
                             >
-                              {slot.status}
+                              {({ available: 'Available to book', booked: 'Patient booked', held: 'Held for payment', withdrawn: 'Withdrawn' })[slot.status] || slot.status}
                             </span>
                           </td>
 
                           <td>
-                            {slot.booking ? (
-                              <>
-                                <span className="d-block fw-semibold">
-                                  {slot.booking.fullName}
-                                </span>
-                                <span className="small text-break">
-                                  {slot.booking.reason}
-                                </span>
-                              </>
-                            ) : slot.status === 'available' ? (
-                              <button
-                                type="button"
-                                className="btn btn-outline-danger btn-sm"
-                                disabled={isWithdrawing}
-                                aria-label={`Withdraw slot on ${formatDate(slot.startsAt)} at ${formatTime(slot.startsAt)}`}
-                                onClick={() => {
-                                  setActionError('');
-                                  setNotice('');
-                                  setPendingWithdrawal(slot);
-                                }}
-                              >
-                                Withdraw
-                              </button>
-                            ) : (
-                              <span className="text-secondary">
-                                Not bookable
-                              </span>
-                            )}
+                            <DoctorSlotActions
+                              slot={slot}
+                              onChanged={refreshSchedule}
+                            />
                           </td>
                         </tr>
                       ))}
@@ -632,7 +548,7 @@ export default function DoctorAvailabilityPage() {
                 <button
                   type="button"
                   className="btn btn-outline-secondary"
-                  disabled={page <= 1 || isWithdrawing}
+                  disabled={page <= 1}
                   onClick={() => changePage(page - 1)}
                 >
                   Previous
@@ -645,7 +561,7 @@ export default function DoctorAvailabilityPage() {
                 <button
                   type="button"
                   className="btn btn-outline-secondary"
-                  disabled={page >= schedule.totalPages || isWithdrawing}
+                  disabled={page >= schedule.totalPages}
                   onClick={() => changePage(page + 1)}
                 >
                   Next

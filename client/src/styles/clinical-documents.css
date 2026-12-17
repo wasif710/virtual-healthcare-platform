@@ -1,0 +1,91 @@
+.clinical-document-list, .clinical-form, .clinical-field-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.clinical-form {
+  margin-bottom: 20px;
+}
+
+.clinical-form label, .clinical-card summary strong {
+  color: var(--vh-navy);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.clinical-form input, .clinical-form textarea, .clinical-form select {
+  margin-top: 6px;
+}
+
+.clinical-field-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+}
+
+.clinical-medication, .clinical-result {
+  padding: 14px;
+  border: 1px solid var(--vh-border);
+  border-radius: var(--vh-radius-md);
+}
+
+.clinical-medication legend, .clinical-result h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.clinical-medication .vh-button {
+  margin-top: 12px;
+}
+
+.clinical-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.clinical-card summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.clinical-card summary small, .clinical-medications li span {
+  display: block;
+  color: var(--vh-muted);
+}
+
+.clinical-card__body {
+  display: grid;
+  gap: 14px;
+  border-top: 1px solid var(--vh-border);
+  padding-top: 15px;
+  margin-top: 15px;
+}
+
+.clinical-card__body p {
+  margin: 0;
+}
+
+.clinical-status {
+  background: var(--vh-mint);
+  color: var(--vh-teal-hover);
+  padding: 5px 10px;
+  border-radius: var(--vh-radius-pill);
+  font-weight: 600;
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+
+.clinical-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.clinical-medications {
+  display: grid;
+  gap: 10px;
+  padding-left: 22px;
+  margin: 0;
+}

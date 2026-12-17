@@ -16,7 +16,7 @@
   height: 100dvh;
   min-height: 0;
   color: #d4dfe9;
-  background: #16324f;
+  background: linear-gradient(155deg, #10283b, #15374b 75%, #124b4a);
   border-right: 1px solid rgb(255 255 255 / 8%);
 }
 
@@ -89,8 +89,36 @@
 }
 
 .account-sidebar__navigation {
-  padding: 24px 14px;
+  padding: 14px;
 }
+
+.account-sidebar__search {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: 16px 14px 0;
+  padding: 0 .75rem;
+  min-height: 44px;
+  color: #bae8e2;
+  border: 1px solid rgb(186 232 226 / 28%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 7%);
+}
+
+.account-sidebar__search input {
+  min-width: 0;
+  flex: 1;
+  appearance: none;
+  border: 0;
+  padding: .45rem .1rem;
+  background: transparent;
+  color: white;
+  font-size: .85rem;
+}
+
+.account-sidebar__search input::placeholder { color: #bad0de; }
+.account-sidebar__group:not(:has(a)), .account-sidebar__navigation:has(a) .account-sidebar__no-results { display: none; }
+.account-sidebar__no-results { margin: .5rem; color: #dce7f0; font-size: .85rem; }
 
 .account-sidebar__group + .account-sidebar__group {
   margin-top: 28px;

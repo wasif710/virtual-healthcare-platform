@@ -434,9 +434,11 @@ export default function DoctorApplicationPage() {
                 </div>
               )}
 
+              {application?.status === 'rejected' && <p className="alert alert-warning" role="status">Application rejected. Review the feedback before submitting an updated application.</p>}
+
               {latestReview && (
                 <div className="border rounded-3 p-3 mb-4 mt-3">
-                  <h3 className="h6">Latest review feedback</h3>
+                  <h3 className="h6">{application?.status === 'rejected' ? 'Rejection reason' : 'Latest review feedback'}</h3>
                   <p className="mb-0">{latestReview.feedback}</p>
                 </div>
               )}

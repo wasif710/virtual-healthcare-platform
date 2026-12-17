@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authApi } from '../api/authApi.js';
+import { apiRequest } from '../api/apiClient.js';
 import { AuthContext } from './AuthContext.js';
 
 function getSessionFailureState(error) {
@@ -104,6 +105,16 @@ export default function AuthProvider({ children }) {
     return authApi.register(details);
   }, []);
 
+  const updateProfile = useCallback(async (fullName) => {
+    const revision = sessionRevision.current;
+    const { user } = await apiRequest('/auth/profile', { method: 'PATCH', body: { fullName } });
+    if (sessionRevision.current === revision) {
+      sessionRevision.current++;
+      setSession({ user, status: 'authenticated', error: null });
+    }
+    return user;
+  }, []);
+
   const logout = useCallback(async () => {
     // Clear local authentication only after the server confirms logout.
     await authApi.logout();
@@ -124,6 +135,7 @@ export default function AuthProvider({ children }) {
     isAuthenticated: session.status === 'authenticated',
     login,
     register,
+    updateProfile,
     logout,
     refreshSession,
   };

@@ -7,6 +7,7 @@ import {
   Video,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
+import { Link } from 'react-router';
 import healthcareHero from '../../assets/healthcare-hero.png';
 
 const services = [
@@ -15,24 +16,32 @@ const services = [
     description:
       'Connect with your doctor online and keep consultation details together.',
     icon: Video,
+    to: '/doctors',
+    action: 'Find a doctor',
   },
   {
     title: 'Home Visits',
     description:
       'Explore care at home based on provider availability and service coverage.',
     icon: House,
+    to: '/home-visits',
+    action: 'Request a home visit',
   },
   {
     title: 'Patient Records',
     description:
       'Keep your consultations, prescriptions and uploaded reports organized.',
     icon: FileText,
+    to: '/my-health',
+    action: 'Open My Health',
   },
   {
     title: 'AI-Based Symptom Checker',
     description:
       'Share your symptoms through guided questions to help choose suitable care.',
     icon: Stethoscope,
+    to: '/symptom-checker',
+    action: 'Check symptoms',
   },
 ];
 
@@ -100,11 +109,8 @@ function HomePage() {
       <section className="home-hero" aria-labelledby="home-title">
         <div className="vh-container home-hero__grid">
           <motion.div className="home-hero__content" {...entrance}>
-            <p className="vh-eyebrow">CARE, CONNECTED</p>
-
             <h1 id="home-title" className="home-hero__title">
-              Your health.
-              <span>Connected care.</span>
+              Find care that <span>fits your day.</span>
             </h1>
 
             <p className="home-hero__description">
@@ -113,20 +119,20 @@ function HomePage() {
             </p>
 
             <div className="home-hero__actions">
-              <a
-                href="#care-services"
+              <Link
+                to="/doctors"
                 className="vh-button vh-button--primary"
               >
-                Explore care
+                Find a doctor
                 <ArrowRight size={18} aria-hidden="true" />
-              </a>
+              </Link>
 
-              <a
-                href="#how-it-works"
+              <Link
+                to="/symptom-checker"
                 className="vh-button vh-button--secondary"
               >
-                How it works
-              </a>
+                Check symptoms
+              </Link>
             </div>
 
             <ul className="home-hero__highlights">
@@ -164,9 +170,6 @@ function HomePage() {
               decoding="async"
             />
 
-            <p className="home-hero__caption">
-              Appointments, consultations and records — connected.
-            </p>
           </motion.div>
         </div>
       </section>
@@ -189,15 +192,16 @@ function HomePage() {
           </div>
 
           <div className="home-services__grid">
-            {services.map(({ title, description, icon: Icon }) => (
-              <article className="home-service" key={title}>
+            {services.map(({ title, description, icon: Icon, to, action }) => (
+              <Link className="home-service" key={title} to={to}>
                 <div className="home-service__icon">
                   <Icon size={26} strokeWidth={1.8} aria-hidden="true" />
                 </div>
 
                 <h3>{title}</h3>
                 <p>{description}</p>
-              </article>
+                <span className="home-service__action">{action}<ArrowRight size={17} aria-hidden="true" /></span>
+              </Link>
             ))}
           </div>
         </div>
