@@ -1,3 +1,4 @@
+import '../../styles/patient-workspace.css';
 import { useEffect, useState } from 'react';
 import HistoryNavigation from '../../components/reports/HistoryNavigation.jsx';
 import { ReportFeedback, ReportPagination } from '../../components/reports/ReportControls.jsx';
@@ -11,12 +12,12 @@ export default function DoctorsSeenPage() {
   useEffect(() => { document.title = 'Doctors Seen | Virtual Healthcare'; }, []);
 
   return (
-    <main id="main-content" className="account-page" tabIndex={-1} aria-labelledby="doctors-seen-title">
+    <main id="main-content" className="account-page patient-workspace patient-doctors-seen" tabIndex={-1} aria-labelledby="doctors-seen-title">
       <div className="vh-container">
         <header className="account-page__header">
           <div>
             <h1 id="doctors-seen-title">Doctors Seen</h1>
-            <p className="account-page__description">Doctors who completed a consultation or home visit with you.</p>
+            <p className="account-page__description">Your care team, most recent completed visit first.</p>
           </div>
         </header>
         <HistoryNavigation />
@@ -33,7 +34,9 @@ export default function DoctorsSeenPage() {
                 <tbody>{data.records.map((row) => (
                   <tr key={row.id}>
                     <th scope="row">{row.professionalName}{row.specialty && <small className="report-specialty">{formatSpecialty(row.specialty)}</small>}</th>
-                    <td>{row.consultations}</td><td>{row.homeVisits}</td><td>{formatAppointmentTime(row.lastServiceAt)}</td>
+                    <td><span className="patient-status">{row.consultations}</span></td>
+                    <td><span className="patient-status">{row.homeVisits}</span></td>
+                    <td><time dateTime={row.lastServiceAt}>{formatAppointmentTime(row.lastServiceAt)}</time></td>
                   </tr>
                 ))}</tbody>
               </table>

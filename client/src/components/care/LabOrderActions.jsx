@@ -1,3 +1,5 @@
+import DateTimeFields from '../forms/DateTimeFields.jsx';
+import { todayWithoutTime } from '../../utils/localDate.js';
 import { useState } from 'react';
 import { formatAppointmentTime } from '../../utils/appointmentFormatters.js';
 
@@ -9,6 +11,7 @@ const maxReportBytes = 5 * 1024 * 1024;
 
 export default function LabOrderActions({ record, doctor, busy, onCollection, onUpload }) {
   const { status, collectionAt, collectionStatus, hasReport, id } = record;
+  const [collectionTime, setCollectionTime] = useState(todayWithoutTime);
   const [attachmentError, setAttachmentError] = useState('');
   const canRequest = !doctor && status !== 'released' && ['unbooked', 'requested', 'declined', 'cancelled'].includes(collectionStatus);
   const canCancel = !doctor && status !== 'released' && ['requested', 'confirmed'].includes(collectionStatus);
@@ -16,8 +19,7 @@ export default function LabOrderActions({ record, doctor, busy, onCollection, on
 
   function requestTime(event) {
     event.preventDefault();
-    const value = new FormData(event.currentTarget).get('collectionTime');
-    onCollection({ action: 'request', at: new Date(`${value}+05:00`).toISOString() });
+    onCollection({ action: 'request', at: new Date(`${collectionTime}+05:00`).toISOString() });
   }
 
   function upload(event) {
@@ -37,7 +39,8 @@ export default function LabOrderActions({ record, doctor, busy, onCollection, on
         <h3 className="h6 mb-0">Sample collection</h3>
         <p className="mb-0">{collectionLabels[collectionStatus]}{collectionAt && ` · ${formatAppointmentTime(collectionAt)} (Pakistan time)`}</p>
         {canRequest && <form className="clinical-form" onSubmit={requestTime}>
-          <label>Preferred collection time (Pakistan time)<input name="collectionTime" className="form-control" type="datetime-local" required /></label>
+          <DateTimeFields label="Preferred collection" value={collectionTime} onChange={setCollectionTime} />
+          <p>Collection times are in Pakistan time.</p>
           <div><button className="vh-button vh-button--outline" disabled={busy}>Request collection time</button></div>
         </form>}
         {canCancel && <div><button type="button" className="vh-button vh-button--outline" disabled={busy}

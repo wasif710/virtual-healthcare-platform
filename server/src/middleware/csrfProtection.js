@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { isAllowedClientOrigin } from '../config/clientOrigins.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
@@ -49,11 +50,8 @@ export function csrfProtection(req, res, next) {
 
   res.set('Cache-Control', 'no-store');
 
-  const allowedOrigin =
-    process.env.CLIENT_ORIGIN || 'http://localhost:5173';
-
   // State-changing browser requests must come from our frontend.
-  if (req.get('Origin') !== allowedOrigin) {
+  if (!isAllowedClientOrigin(req.get('Origin'))) {
     return res.status(403).json({
       success: false,
       code: 'ORIGIN_NOT_ALLOWED',

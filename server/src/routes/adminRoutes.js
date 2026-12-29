@@ -3,7 +3,6 @@ import { AppError } from '../utils/AppError.js';
 import { auditAdministratorAction } from '../middleware/auditAdministratorAction.js';
 import * as workspace from '../services/adminWorkspaceService.js';
 import { Router } from 'express';
-import { adminInsuranceRoutes } from './insuranceRoutes.js';
 import { decidePaymentReview, listPaymentReviews } from '../services/paidAppointments.js';
 import { changePharmacyFulfillment, listPharmacyQueue } from '../services/pharmacyService.js';
 import { simulatedUnitAvailability } from '../services/emergencyStore.js';
@@ -31,7 +30,6 @@ router.use(requireAuth);
 router.use(requireRoles('admin'));
 router.use(csrfProtection);
 router.use(auditAdministratorAction('administrator.management'));
-router.use('/insurance', adminInsuranceRoutes);
 
 router.get('/overview', getAdminOverview);
 router.get('/emergency-units', async (_req, res) => {
@@ -55,8 +53,8 @@ function query(schema, input) {
 }
 const page = z.string().regex(/^[1-9]\d{0,4}$/).default('1');
 router.get('/pharmacy-requests', async (req, res) => {
-  const input = query(z.object({ page }).strict(), req.query);
-  res.json({ success: true, data: await listPharmacyQueue(input.page) });
+  const input = query(z.object({ page, reference: z.string().trim().max(24).regex(/^[a-f0-9]*$/i).default('') }).strict(), req.query);
+  res.json({ success: true, data: await listPharmacyQueue(input.page, input.reference.toLowerCase()) });
 });
 const pharmacyAction = z.object({
   status: z.enum(['preparing', 'fulfilled', 'rejected']),
@@ -81,7 +79,10 @@ router.patch('/payment-reviews/:bookingId/:kind', validateRequest(paymentReviewS
   res.json({ success: true, data: await decidePaymentReview(req.user._id, bookingId.toLowerCase(), kind, req.validatedBody) });
 });
 router.get('/users', async (req, res) => {
-  const input = query(z.object({ page, status: z.enum(['all', 'active', 'suspended', 'unclassified']).default('all'), search: z.string().trim().max(100).default('') }).strict(), req.query);
+  const input = query(z.object({ page, status: z.enum(['all', 'active', 'suspended', 'unclassified']).default('all'), search: z.string().trim().max(100).default(''),
+    role: z.enum(['all', 'patient', 'doctor', 'admin']).default('all'),
+    sort: z.enum(['registered', 'last-sign-in']).default('registered'),
+  }).strict(), req.query);
   res.json({ success: true, data: await workspace.listManagedUsers(req.user, input) });
 });
 router.patch('/users/:id/access', validateRequest(userAccessSchema), async (req, res) => {
@@ -90,7 +91,10 @@ router.patch('/users/:id/access', validateRequest(userAccessSchema), async (req,
 router.get('/reports', async (req, res) => res.json({ success: true, data: await workspace.getSystemReport(req.user) }));
 router.get('/analytics', async (req, res) => res.json({ success: true, data: await getOperationalAnalytics(req.user) }));
 router.get('/audit', async (req, res) => {
-  const input = query(z.object({ page, outcome: z.enum(['all', 'succeeded', 'failed', 'unconfirmed']).default('all') }).strict(), req.query);
+  const input = query(z.object({ page, outcome: z.enum(['all', 'succeeded', 'failed', 'unconfirmed']).default('all'),
+    action: z.enum(['administrator.management', 'wellness.editorial', 'emergency.simulation']).optional(),
+    date: z.string().date().optional(),
+  }).strict(), req.query);
   res.json({ success: true, data: await workspace.listAudit(req.user, input) });
 });
 router.patch('/home-visits/:id/escalation', validateRequest(escalationSchema), async (req, res) => {

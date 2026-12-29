@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BarChart3 } from 'lucide-react';
 import { Link } from 'react-router';
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import WorkspaceHeader from '../../components/doctor/WorkspaceHeader.jsx';
 import { ReportFeedback, ReportPagination } from '../../components/reports/ReportControls.jsx';
 import { useReport } from '../../hooks/useReport.js';
@@ -20,6 +21,7 @@ const statusLabels = {
 export default function DoctorReportsPage() {
   const [view, setView] = useState('summary');
   const [period, setPeriod] = useState('weekly');
+  const [chartStyle, setChartStyle] = useState('line');
   const [status, setStatus] = useState('all');
   const [repeatOnly, setRepeatOnly] = useState(false);
   const [historyPage, setHistoryPage] = useState(1);
@@ -59,8 +61,23 @@ export default function DoctorReportsPage() {
                   <button type="button" aria-pressed={period === 'weekly'} onClick={() => setPeriod('weekly')}>Weekly</button>
                   <button type="button" aria-pressed={period === 'monthly'} onClick={() => setPeriod('monthly')}>Monthly</button>
                 </div>
+                <label>Chart style<select className="form-select" value={chartStyle} onChange={(event) => setChartStyle(event.target.value)}>
+                  <option value="line">Trend lines</option><option value="bars">Bars and data table</option>
+                </select></label>
               </div>
-              {data.chartTrends ? <ServiceTrendChart rows={data.chartTrends[period]} monthly={period === 'monthly'} title="Doctor consultation trends" />
+              {data.chartTrends ? chartStyle === 'line' ? <div className="w-100" style={{ height: 300, minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={data.chartTrends[period]} accessibilityLayer>
+                    <CartesianGrid vertical={false} stroke="#e4ebf1" />
+                    <XAxis dataKey="period" tickFormatter={(value) => value.slice(5)} minTickGap={24} />
+                    <YAxis allowDecimals={false} width={38} />
+                    <Tooltip labelFormatter={(value) => `${period === 'weekly' ? 'Week of' : 'Month of'} ${value}`} />
+                    <Legend />
+                    <Line dataKey="online" name="Online" stroke="#086f63" strokeWidth={3} />
+                    <Line dataKey="inPerson" name="In person" stroke="#315fa3" strokeWidth={3} strokeDasharray="5 3" />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div> : <ServiceTrendChart rows={data.chartTrends[period]} monthly={period === 'monthly'} title="Doctor consultation trends" />
                 : <p className="report-feedback">Consultation trends are unavailable.</p>}
             </section>
           </>

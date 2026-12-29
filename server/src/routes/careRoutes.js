@@ -5,7 +5,7 @@ import { homeVisitFeeMinor } from '../constants/homeVisitRules.js';
 import { z } from 'zod';
 
 import { findHealthCase, reviewHealthCase } from '../services/healthStore.js';
-import { changeVisit, createVisit, findVisit, findVisitByCreationKey, listVisits, nearestHomeVisitDoctors } from '../services/homeVisitStore.js';
+import { changeVisit, createVisit, findVisit, findVisitByCreationKey, listOversightVisits, listVisits, nearestHomeVisitDoctors } from '../services/homeVisitStore.js';
 import { discoverDoctors, findDoctorProfile } from '../services/doctorProfileStore.js';
 import { isActiveAccount } from '../services/accountStore.js';
 
@@ -273,6 +273,14 @@ router.get('/home-visits', async (req, res) => {
       .object({
         scope: z.enum(['patient', 'doctor', 'admin']).default('patient'),
         page: z.string().regex(/^[1-9]\d*$/).default('1'),
+        view: z.literal('oversight').optional(),
+        search: z.string().trim().max(100).optional(),
+        city: z.string().trim().max(100).optional(),
+        doctor: objectId.optional(),
+        status: z.enum(['requested','time_proposed','scheduled','in_progress','completed','cancelled','rejected','expired','assigned','accepted']).optional(),
+        queue: z.enum(['today','waiting','upcoming','issues']).optional(),
+        from: z.iso.date().optional(),
+        to: z.iso.date().optional(),
       })
       .strict(),
     req.query,
@@ -299,6 +307,22 @@ router.get('/home-visits', async (req, res) => {
         : {};
 
   const limit = 12;
+
+  if (query.view === 'oversight') {
+    if (query.scope !== 'admin') throw new AppError('Administrator access is required.', 403);
+    if (query.from && query.to && query.from > query.to) throw new AppError('Choose an end date after the start date.', 400);
+    await expireHomeVisits(new Date(), filter);
+    const { records, total, counts, cities, doctors } = await listOversightVisits({
+      search: query.search ?? '', city: query.city ?? '', doctor: query.doctor ?? '',
+      status: query.status ?? '', queue: query.queue ?? '', from: query.from, to: query.to, page, limit,
+    });
+    return send(res, { counts, cities, doctors, pagination: { page, total, totalPages: Math.ceil(total / limit) },
+      records: records.map((record) => ({
+        ...publicVisit(record, 'admin'),
+        timeline: (record.events ?? []).map(({ action, at }) => ({ action, at })),
+      })),
+    });
+  }
 
   await expireHomeVisits(new Date(), filter);
   const { records, total } = await listVisits(filter, { page, limit });

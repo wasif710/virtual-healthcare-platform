@@ -41,6 +41,7 @@ function optionalText(value, maximum) {
 export async function findDoctors(req, res) {
   const specialty = optionalText(req.query.specialty, 80);
   const city = optionalText(req.query.city, 100);
+  const name = optionalText(req.query.name, 100);
 
   if (specialty && !DOCTOR_SPECIALTY_VALUES.includes(specialty)) {
     throw new AppError('Choose a supported specialty.', 400);
@@ -49,6 +50,7 @@ export async function findDoctors(req, res) {
   const data = await appointmentService.searchDoctors({
     specialty,
     city,
+    name,
     ...pagination(req.query),
   });
 

@@ -4,7 +4,8 @@ import { AppError } from '../utils/AppError.js';
 
 const columns = `id AS "_id", title, summary, body, category, status, version,
   source_title AS "sourceTitle", source_url AS "sourceUrl",
-  reviewed_at AS "editorialReviewedAt", published_at AS "publishedAt", updated_at AS "updatedAt"`;
+  reviewed_at AS "editorialReviewedAt", published_at AS "publishedAt",
+  to_char(edition_date, 'YYYY-MM-DD') AS "editionDate", updated_at AS "updatedAt"`;
 
 async function sql(text, values) {
   const result = await queryPostgres(text, values);
@@ -12,15 +13,18 @@ async function sql(text, values) {
   return result.rows;
 }
 
-export async function listArticles({ status, category, search, page, limit }) {
+export async function listArticles({ status, category, search, page, limit, orderByPublication }) {
   const offset = (page - 1) * limit;
   const filter = `WHERE ($1::text IS NULL OR status = $1)
     AND ($2::text IS NULL OR category = $2)
     AND (strpos(lower(title), lower($3)) > 0 OR strpos(lower(summary), lower($3)) > 0)`;
   const params = [status ?? null, category ?? null, search];
+  const order = orderByPublication
+    ? "COALESCE(edition_date, (published_at AT TIME ZONE 'Asia/Karachi')::date) DESC NULLS LAST, published_at DESC NULLS LAST"
+    : 'updated_at DESC';
   const [records, [{ total }]] = await Promise.all([
     sql(`SELECT ${columns} FROM vph.wellness_articles ${filter}
-          ORDER BY updated_at DESC, id DESC LIMIT $4 OFFSET $5`, [...params, limit, offset]),
+          ORDER BY ${order}, id DESC LIMIT $4 OFFSET $5`, [...params, limit, offset]),
     sql(`SELECT count(*)::int AS total FROM vph.wellness_articles ${filter}`, params),
   ]);
   return { records, total };

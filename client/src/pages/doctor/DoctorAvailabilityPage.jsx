@@ -1,3 +1,4 @@
+import { localToday } from '../../utils/localDate.js';
 import WorkspaceHeader from '../../components/doctor/WorkspaceHeader.jsx';
 import { useEffect, useRef, useState } from 'react';
 
@@ -47,14 +48,14 @@ function formatDate(value) {
 }
 
 function PublishSlotsForm({ onPublished }) {
-  const [values, setValues] = useState({
-    date: '',
+  const [values, setValues] = useState(() => ({
+    date: localToday(),
     time: '',
     count: '1',
     mode: 'online',
     feePkr: '',
     clinicAddress: '',
-  });
+  }));
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -341,6 +342,8 @@ function PublishSlotsForm({ onPublished }) {
 }
 
 export default function DoctorAvailabilityPage() {
+  const [mode, setMode] = useState('all');
+  const [slotStatus, setSlotStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -406,6 +409,8 @@ export default function DoctorAvailabilityPage() {
     refreshSchedule();
   }
 
+  const visibleSlots = schedule.slots.filter((slot) => (mode === 'all' || slot.mode === mode) && (slotStatus === 'all' || slot.status === slotStatus));
+
   return (
     <main
       id="main-content"
@@ -417,7 +422,7 @@ export default function DoctorAvailabilityPage() {
         <WorkspaceHeader id="availability-title" title="My Availability" description="Publish consultation times, review your bookings and keep your schedule up to date. All published times are shown in Pakistan time." icon={CalendarDays} />
         <div className="workspace-info">Publish your online or in-person consultation times below. Booked appointments require a cancellation reason; unbooked slots can be withdrawn or reopened.</div>
         {schedule.status === 'ready' && <><p className="workspace-note">Upcoming schedule on this page</p><div className="workspace-summary"><div><strong>{schedule.slots.filter((slot) => slot.status === 'available').length}</strong><span>Available to book</span></div><div><strong>{schedule.slots.filter((slot) => slot.status === 'booked').length}</strong><span>Patient bookings</span></div><div><strong>{schedule.slots.filter((slot) => slot.status === 'withdrawn').length}</strong><span>Withdrawn times</span></div></div></>}
-        <PublishSlotsForm onPublished={refreshSchedule} />
+        <details open className="mb-3"><summary className="fw-semibold mb-2">Publish consultation slots</summary><PublishSlotsForm onPublished={refreshSchedule} /></details>
         <DoctorReschedules onChanged={refreshSchedule} />
 
         <section
@@ -459,14 +464,22 @@ export default function DoctorAvailabilityPage() {
 
           {schedule.status === 'ready' && (
             <>
-              {schedule.slots.length === 0 ? (
+              <div className="d-flex flex-wrap gap-3 mb-3" aria-label="Filters for slots on this page">
+                <label>Visit type<select className="form-select" value={mode} onChange={(event) => setMode(event.target.value)}>
+                  <option value="all">All visit types</option><option value="online">Online</option><option value="in-person">In person</option>
+                </select></label>
+                <label>Slot status<select className="form-select" value={slotStatus} onChange={(event) => setSlotStatus(event.target.value)}>
+                  <option value="all">All statuses</option><option value="available">Available</option><option value="held">Held for payment</option><option value="booked">Booked</option><option value="withdrawn">Withdrawn</option>
+                </select></label>
+              </div>
+              {visibleSlots.length === 0 ? (
                 <div className="border rounded-4 p-4 text-center">
                   <CalendarDays size={32} aria-hidden="true" />
                   <h3 className="h5 mt-3">
-                    No upcoming slots on this page
+                    No matching upcoming slots on this page
                   </h3>
                   <p className="text-secondary mb-0">
-                    Publish consultation times using the form above.
+                    Change the filters or publish additional consultation times.
                   </p>
                 </div>
               ) : (
@@ -488,7 +501,7 @@ export default function DoctorAvailabilityPage() {
                     </thead>
 
                     <tbody>
-                      {schedule.slots.map((slot) => (
+                      {visibleSlots.map((slot) => (
                         <tr key={slot.id}>
                           <td>
                             <span className="d-block fw-semibold">

@@ -36,6 +36,7 @@ export function withdrawSlot(slotId) {
 export function findDoctors({
   specialty = '',
   city = '',
+  name = '',
   page = 1,
   signal,
 } = {}) {
@@ -43,6 +44,7 @@ export function findDoctors({
     `/appointments/doctors?${queryString({
       specialty,
       city,
+      name,
       page,
       limit: 20,
     })}`,

@@ -1,12 +1,13 @@
 import { useAuth } from '../../hooks/useAuth.js';
 import { useReport } from '../../hooks/useReport.js';
 import AdminHeader from '../../components/admin/AdminHeader.jsx';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { apiRequest } from '../../api/apiClient.js';
 
 import '../../styles/consultations.css';
+import '../../styles/wellness.css';
 
 const categories = {
   nutrition: 'Nutrition',
@@ -36,6 +37,12 @@ function dateLabel(value) {
   }).format(new Date(value));
 }
 
+function ArticleDate({ article }) {
+  const date = article.editionDate || article.publishedAt;
+  if (!date) return null;
+  return <time dateTime={date}>{article.editionDate ? 'Edition' : 'Published'} {dateLabel(date)}</time>;
+}
+
 function ErrorMessage({ message }) {
   return message
     ? <p className="alert alert-danger" role="alert">{message}</p>
@@ -58,6 +65,7 @@ function ArticleEditor({ article, onSaved }) {
   ));
 
   const [creationKey] = useState(() => crypto.randomUUID());
+  const [preview, setPreview] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -148,6 +156,7 @@ function ArticleEditor({ article, onSaved }) {
   }
 
   return (
+    <div className="wellness-editor">
     <form onSubmit={submit} className="consult-card">
       <h2 className="h4">
         {article ? 'Edit article' : 'Create article draft'}
@@ -296,10 +305,15 @@ function ArticleEditor({ article, onSaved }) {
           : uncertain
             ? 'Retry same draft'
             : article
-              ? 'Save article'
+              ? form.status === 'published' ? 'Publish article' : article.status === 'published' ? 'Unpublish article' : 'Save draft'
               : 'Create draft'}
       </button>
+      <button type="button" className="btn btn-outline-secondary ms-2" aria-expanded={preview} onClick={() => setPreview(!preview)}>
+        {preview ? 'Close preview' : 'Preview article'}
+      </button>
     </form>
+    {preview && <section aria-label="Reader preview"><h2 className="h5">Reader preview</h2><ArticleContent article={form} /></section>}
+    </div>
   );
 }
 
@@ -385,47 +399,32 @@ function ArticleDetail({ id, scope, onSaved, bookmark, onBookmark }) {
   }
 
   return (
-    <article className="consult-card">
-      <p className="account-page__eyebrow">
-        {categories[article.category]}
-      </p>
-
-      <h2 className="h3">{article.title}</h2>
-      <p className="text-secondary">{article.summary}</p>
+    <ArticleContent article={article}>
       <button className="btn btn-outline-secondary" type="button" aria-pressed={Boolean(bookmark)} onClick={() => onBookmark(article)}>{bookmark ? 'Remove saved article' : 'Save for later'}</button>
-
-      <p className="small text-secondary">
-        Editorial review: {dateLabel(article.editorialReviewedAt)}
-      </p>
-
-      <div className="consult-prose consult-subsection">
-        {article.body}
-      </div>
-
-      {article.sourceUrl && (
-        <section className="consult-subsection">
-          <h3 className="h6">Reference</h3>
-
-          <a
-            href={article.sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {article.sourceTitle}
-          </a>
-        </section>
-      )}
-
       <RelatedArticles category={article.category} id={id} />
-      <p className="consult-note mt-4">
-        General health education. This article does not provide an
-        individual diagnosis or treatment plan.
-      </p>
-    </article>
+    </ArticleContent>
   );
 }
 
-function ArticleList({ scope, query, onPage, onOpen }) {
+function ArticleContent({ article, children }) {
+  let source;
+  try {
+    const url = new URL(article.sourceUrl);
+    if (url.protocol === 'https:' && !url.username && !url.password) source = url.href;
+  } catch { /* Show the reference once it is a valid HTTPS URL. */ }
+
+  return <article className="consult-card wellness-reading">
+    <p className="account-page__eyebrow">{categories[article.category]}</p>
+    <h2>{article.title || 'Untitled article'}</h2>
+    {(article.editionDate || article.publishedAt) && <p className="text-secondary"><ArticleDate article={article} /></p>}
+    <p className="wellness-summary">{article.summary}</p>
+    <div className="consult-prose wellness-body">{article.body}</div>
+    {source && <p className="wellness-reference"><a href={source} target="_blank" rel="noreferrer">{article.sourceTitle || 'Article reference'}</a></p>}
+    {children}
+  </article>;
+}
+
+function ArticleList({ scope, query, onPage, onOpen, onCounts }) {
   const [state, setState] = useState({
     loading: true,
     error: '',
@@ -453,6 +452,7 @@ function ArticleList({ scope, query, onPage, onOpen }) {
 
         if (controller.signal.aborted) return;
 
+        if (data.counts) onCounts(data.counts);
         const pages = Math.max(1, data.pagination.totalPages);
 
         if (query.page > pages) {
@@ -483,7 +483,7 @@ function ArticleList({ scope, query, onPage, onOpen }) {
     void load();
 
     return () => controller.abort();
-  }, [scope, query, onPage]);
+  }, [scope, query, onPage, onCounts]);
 
   if (state.loading) {
     return <p role="status">Loading articles…</p>;
@@ -505,30 +505,32 @@ function ArticleList({ scope, query, onPage, onOpen }) {
         </p>
       )}
 
-      <div className="consult-doctors">
-        {state.articles.map((article) => (
-          <article className="consult-card" key={article.id}>
-            <p className="account-page__eyebrow">
-              {categories[article.category]}
-            </p>
-
-            {scope === 'admin' && (
-              <span className="consult-badge mb-3">
-                {article.status}
-              </span>
-            )}
-
-            <h2 className="h5">{article.title}</h2>
-            <p className="consult-prose">{article.summary}</p>
-
-            {scope === 'admin' ? (
-              <button type="button" className="vh-button vh-button--outline" onClick={() => onOpen(article.id)}>Edit article</button>
-            ) : (
-              <Link className="vh-button vh-button--outline" to={`?article=${article.id}`}>Read article</Link>
-            )}
-          </article>
-        ))}
-      </div>
+      {scope === 'admin' ? (
+        <ul className="wellness-admin-list">
+          {state.articles.map((article) => (
+            <li key={article.id}>
+              <button type="button" className="wellness-admin-row" onClick={() => onOpen(article.id)}>
+                <strong>{article.title}</strong>
+                <span>{categories[article.category]}</span>
+                <span className="wellness-status" data-status={article.status}>{article.status === 'published' ? 'Published' : 'Draft'}</span>
+                <span>Updated {dateLabel(article.updatedAt)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="wellness-reader-grid">
+          {state.articles.map((article) => (
+            <article key={article.id}>
+              <p className="account-page__eyebrow">{categories[article.category]}</p>
+              <h2>{article.title}</h2>
+              <p>{article.summary}</p>
+              <ArticleDate article={article} />
+              <Link to={'?article=' + article.id} className="vh-button vh-button--outline">Read article<span className="visually-hidden">: {article.title}</span></Link>
+            </article>
+          ))}
+        </div>
+      )}
 
       {state.pages > 1 && (
         <nav
@@ -590,18 +592,14 @@ function WellnessWorkspace({ scope = 'reader', storageKey }) {
     catch { /* In-memory bookmarks still work while the page is open. */ }
     setBookmarks(next);
   }
-  const [filters, setFilters] = useState({
-    q: '',
-    category: 'all',
-    status: 'all',
-  });
-
-  const [query, setQuery] = useState({
-    q: '',
-    category: 'all',
-    status: 'all',
-    page: 1,
-  });
+  const [filters, setFilters] = useState({ q: '', category: 'all', status: 'all', page: 1 });
+  const [counts, setCounts] = useState(null);
+  const search = useDeferredValue(filters.q);
+  const { category, status, page } = filters;
+  const query = useMemo(() => ({ q: search.trim(), category, status, page }), [search, category, status, page]);
+  function changeFilter(name, value) {
+    setFilters((previous) => ({ ...previous, [name]: value, page: 1 }));
+  }
 
   const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [params, setParams] = useSearchParams();
@@ -622,7 +620,7 @@ function WellnessWorkspace({ scope = 'reader', storageKey }) {
 
   // Stable callback without reading a ref during render.
   const onPage = useCallback((page) => {
-    setQuery((previous) => ({ ...previous, page }));
+    setFilters((previous) => ({ ...previous, page }));
   }, []);
 
   function back() {
@@ -653,7 +651,7 @@ function WellnessWorkspace({ scope = 'reader', storageKey }) {
   return (
     <main
       id="main-content"
-      className={`account-page${isAdmin ? ' admin-workspace' : ''}`}
+      className={`account-page wellness-workspace${isAdmin ? ' admin-workspace' : ''}`}
       tabIndex={-1}
       aria-labelledby="wellness-title"
     >
@@ -718,119 +716,39 @@ function WellnessWorkspace({ scope = 'reader', storageKey }) {
               <button type="button" className="btn btn-outline-secondary" aria-expanded={showSaved} onClick={() => setShowSaved(!showSaved)}>Saved articles</button>
               {showSaved && (Object.keys(bookmarks).length ? <ul className="mt-3">{Object.entries(bookmarks).map(([id, name]) => <li key={id}><Link to={'?article=' + id}>{name}</Link></li>)}</ul> : <p className="mt-3">No saved articles on this browser.</p>)}
             </section>}
-            {!isAdmin && <div className="d-flex flex-wrap gap-2 mb-3" aria-label="Wellness topics">
-              {Object.entries({ all: 'All topics', ...categories }).map(([category, label]) => <button key={category} type="button" className="btn btn-outline-secondary" aria-pressed={query.category === category} onClick={() => {
-                setFilters({ ...filters, category });
-                setQuery({ ...filters, category, q: filters.q.trim(), page: 1 });
-              }}>{label}</button>)}
+            {isAdmin && <div className="wellness-metrics" aria-label="Article visibility">
+              {[
+                ['all', 'All articles', counts && ((counts.published ?? 0) + (counts.draft ?? 0))],
+                ['draft', 'Drafts', counts && (counts.draft ?? 0)],
+                ['published', 'Published', counts && (counts.published ?? 0)],
+              ].map(([value, label, count]) => (
+                <button key={value} type="button" aria-pressed={status === value} onClick={() => changeFilter('status', value)}>
+                  <span>{label}</span><strong>{count ?? '—'}</strong>
+                </button>
+              ))}
             </div>}
-            <form
-              className="consult-card mb-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-
-                setQuery({
-                  ...filters,
-                  q: filters.q.trim(),
-                  page: 1,
-                });
-
-                setRevision((value) => value + 1);
-              }}
-            >
-              <div className="row g-3">
-                <div className="col-md-5">
-                  <label
-                    htmlFor="wellness-search"
-                    className="form-label"
-                  >
-                    Search title or summary
-                  </label>
-
-                  <input
-                    id="wellness-search"
-                    className="form-control"
-                    maxLength={80}
-                    value={filters.q}
-                    onChange={(event) => setFilters((previous) => ({
-                      ...previous,
-                      q: event.target.value,
-                    }))}
-                  />
-                </div>
-
-                <div className="col-md-4">
-                  <label
-                    htmlFor="wellness-category"
-                    className="form-label"
-                  >
-                    Category
-                  </label>
-
-                  <select
-                    id="wellness-category"
-                    className="form-select"
-                    value={filters.category}
-                    onChange={(event) => setFilters((previous) => ({
-                      ...previous,
-                      category: event.target.value,
-                    }))}
-                  >
-                    <option value="all">All categories</option>
-
-                    {Object.entries(categories).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {isAdmin && (
-                  <div className="col-md-3">
-                    <label
-                      htmlFor="wellness-status"
-                      className="form-label"
-                    >
-                      Visibility
-                    </label>
-
-                    <select
-                      id="wellness-status"
-                      className="form-select"
-                      value={filters.status}
-                      onChange={(event) => setFilters((previous) => ({
-                        ...previous,
-                        status: event.target.value,
-                      }))}
-                    >
-                      <option value="all">All articles</option>
-                      <option value="draft">Drafts</option>
-                      <option value="published">Published</option>
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                className="btn btn-outline-secondary mt-3"
-              >
-                Search / refresh
-              </button>
-              {!isAdmin && <button type="button" className="btn btn-link mt-3" onClick={() => {
-                const next = { q: '', category: 'all', status: 'all' };
-                setFilters(next);
-                setQuery({ ...next, page: 1 });
-              }}>Clear filters</button>}
-            </form>
+            <div className="wellness-filters">
+              <label>Search title or summary<input type="search" className="form-control" maxLength={80}
+                value={filters.q} onChange={(event) => changeFilter('q', event.target.value)} /></label>
+              {isAdmin && <label>Category<select className="form-select" value={category} onChange={(event) => changeFilter('category', event.target.value)}>
+                <option value="all">All categories</option>
+                {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select></label>}
+            </div>
+            {!isAdmin && <div className="wellness-topics" aria-label="Wellness topics">
+              {Object.entries({ all: 'All topics', ...categories }).map(([value, label]) => (
+                <button key={value} type="button" className="btn btn-outline-secondary" aria-pressed={category === value}
+                  onClick={() => changeFilter('category', value)}>{label}</button>
+              ))}
+            </div>}
 
             <ArticleList
-              key={`${revision}-${query.page}`}
+              key={`${revision}-${query.page}-${query.category}-${query.status}-${query.q}`}
               scope={scope}
               query={query}
               onPage={onPage}
               onOpen={setSelectedAdmin}
+              onCounts={setCounts}
             />
           </>
         )}

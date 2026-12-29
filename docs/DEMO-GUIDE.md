@@ -24,13 +24,13 @@ Open [the local committee app](http://localhost:5173). Keep the configured hostn
 
 | Account | Purpose |
 | --- | --- |
-| Patient row 1 | Two doctors seen, appointments, health case, clinical documents, follow-up, home visit, emergency and insurance |
+| Patient row 1 | Two doctors seen, appointments, health case, clinical documents, follow-up, home visit and emergency |
 | Patient row 2 | Five completed consultations with Doctor 01, plus a no-show |
 | Patient row 49 | Empty patient history |
 | Patient row 50 | Clean account for the doctor-application rehearsal |
 | Doctor row 1 | Repeat consultation reports and clinical workflows |
 | Doctor row 2 | Second doctor in Patient 01's history |
-| Existing `vph_dev` administrator | Approvals, oversight, reports, audit, insurance and emergency simulation |
+| Existing `vph_dev` administrator | Approvals, oversight, reports, audit and emergency simulation |
 
 The imported baseline contains 50 fictional patients, 15 approved fictional doctors, one administrator, 20 appointments and 18 completed consultations. It includes 30 initially available slots and one booked billing appointment. Publish fresh availability from the doctor workspace when the original dates pass.
 
@@ -47,7 +47,7 @@ The seeded appointments are in-person. For a Zoom test-account walkthrough or a 
 | Home visits | Open the seeded request as Doctor 01, propose a time, then switch to Patient 01 to accept. For the live rehearsal, use a future time free for both. | Only the assigned participants confirm the time. Admin sees oversight. Chrome screens and HTTP workflow suite. |
 | Prescriptions and pharmacy | Doctor 01 issues a fictional prescription from a completed consultation. The patient requests fulfillment from My Prescriptions. The Administrator opens Pharmacy Requests, marks it preparing, then completes the simulation. The patient checks the status after refreshing. | Only the patient and treating doctor can read the prescription. Administrators see the simulation reference, timestamps and status. Revoking an issued prescription cancels open fulfillment. |
 | Laboratory | As the patient, request a sample collection time on an unreleased lab order. As the ordering doctor, confirm the time, save a draft result, attach a fictional PDF, and release it. Go to My Health → Lab orders and reports as the patient and download the PDF. | Only the ordering doctor can record, attach and release. The patient sees the collection status and receives the report after release. |
-| Payment and insurance | Use Safepay Sandbox for PKR appointment checkout. Open Payment History to review attempts. If a fictional completed home visit has a quoted fee, open Home Visit Payment from its record. As Administrator, review an appointment insurance submission, then revisit as the patient. | The reporter controls paid status. Cancellation can leave payment pending. Retry reuses the tracker. The patient's history shows both service types. Insurance displays VHP review. Provider webhook delivery remains open. |
+| Payment | Use Safepay Sandbox for PKR appointment checkout. Open Payment History to review attempts. If a fictional completed home visit has a quoted fee, open Home Visit Payment from its record. | The reporter controls paid status. Cancellation can leave payment pending. Retry reuses the tracker. The patient's history shows both service types. Provider webhook delivery remains open. |
 | Emergency dispatch | Open `/emergency-help` signed out and inspect the Rescue link and nearby-hospital search. Do not place a demo call. Sign in as a patient to submit a fictional simulation, then as Administrator to choose a free demo unit, record arrival and complete it. | A busy unit cannot be assigned twice. The patient can review their own simulated response timeline. |
 | Disease heatmap | Filter Abbottabad and influenza by the seeded month and the previous month. Try a combination with no published data. | Three distinct fictional patients in each month and synthetic provenance. Small groups and identities stay private. Chrome and HTTP privacy checks. |
 | Symptom checker, wellness and follow-up | Open the guided symptom form, a published wellness article and Patient 01's follow-up. Refresh the article link. | Scope and urgency are visible. A follow-up is a reminder. Draft wellness content stays private. Published links keep the selected article after refresh. |

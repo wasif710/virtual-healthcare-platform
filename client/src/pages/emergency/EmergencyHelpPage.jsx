@@ -14,8 +14,8 @@ export default function EmergencyHelpPage() {
       </header>
       <EmergencyAccess />
       <section className="consult-card" aria-labelledby="emergency-workspace-title">
-        <h2 className="h5" id="emergency-workspace-title">VHP assistance simulation</h2>
-        <p>Sign in to practise requesting assistance and follow the simulated response.</p>
+        <h2 className="h5" id="emergency-workspace-title">VHP Assistance</h2>
+        <p>Sign in to record a training request and track its progress.</p>
         <Link to="/emergencies#emergency-request-form" className="vh-button vh-button--primary">Open VHP emergency workspace</Link>
       </section>
     </div>

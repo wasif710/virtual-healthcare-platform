@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const backend = { name: 'Backend', host: '127.0.0.1', port: 5000, path: '/api/health/postgres', field: 'postgres',
   cwd: join(root, 'server'), dependency: 'node_modules/express/package.json', args: ['src/server.js'] };
-const frontend = { name: 'Frontend', host: 'localhost', port: 5173, path: '/api/health', field: 'database',
+const frontend = { name: 'Frontend', host: '127.0.0.1', port: 5173, path: '/api/health', field: 'database',
   cwd: join(root, 'client'), dependency: 'node_modules/vite/bin/vite.js', args: ['node_modules/vite/bin/vite.js', '--strictPort'] };
 
 async function healthy(service) {
@@ -114,7 +114,8 @@ try {
   await ensureService(backend);
   if (mode === 'client') {
     await ensureService(frontend);
-    console.log('Open http://localhost:5173');
+    console.log('Open the VHP frontend at http://localhost:5173 or http://127.0.0.1:5173.');
+    console.log('http://vhp.localhost:5173 works after adding the local hosts entry.');
   }
 } catch (error) {
   console.error(`VHP startup: ${error.message}`);

@@ -1,3 +1,4 @@
+import '../../styles/patient-workspace.css';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ReportFeedback, ReportPagination } from '../../components/reports/ReportControls.jsx';
@@ -11,11 +12,10 @@ export default function PaymentHistoryPage() {
   const { data, error, loading } = useReport(`/payments/history?page=${page}`);
   useEffect(() => { document.title = 'Payment History | Virtual Healthcare'; }, []);
 
-  return <main id="main-content" className="account-page" tabIndex={-1} aria-labelledby="payment-history-title">
+  return <main id="main-content" className="account-page patient-workspace patient-payment-history" tabIndex={-1} aria-labelledby="payment-history-title">
     <div className="vh-container">
       <header className="account-page__header"><div><h1 id="payment-history-title">Payment history</h1>
         <p className="account-page__description">Review your appointment and home visit payments in PKR.</p></div>
-        <Link to="/insurance" className="vh-button vh-button--outline">Insurance requests</Link>
       </header>
       <ReportFeedback loading={loading} error={error} />
       {data && <section className="report-panel" aria-label="Recorded payments">
@@ -26,7 +26,7 @@ export default function PaymentHistoryPage() {
             return <tr key={row.paymentId}>
               <td>{home ? 'Home visit' : 'Appointment'}</td><td>{row.doctorName}</td>
               <td>{formatAppointmentTime(row.createdAt)}</td><td>{formatConsultationFee(row.amountMinor / 100)}</td>
-              <td>{paymentStatus[row.status]}</td>
+              <td><span className="patient-status" data-status={row.status}>{paymentStatus[row.status]}</span></td>
               <td><Link to={`/payments?${home ? 'visitId' : 'bookingId'}=${row.serviceId}`}>Payment details</Link></td>
             </tr>;
           })}</tbody>

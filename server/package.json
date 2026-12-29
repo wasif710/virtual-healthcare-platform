@@ -10,6 +10,8 @@
     "start": "node src/server.js",
     "test:integration": "node --test scripts/check-live-integration.js",
     "seed:demo": "node scripts/seed-postgres-demo.js",
+    "seed:heatmap": "node scripts/seed-heatmap.js",
+    "cleanup:heatmap": "node scripts/seed-heatmap.js cleanup",
     "schedule:check": "node scripts/check-schedule-integrity.js"
   },
   "keywords": [],

@@ -2,6 +2,8 @@
 // the server; categorical labels are not disease predictions.
 const option = (value, label, answer, description = '') => ({ value, label, answer, description });
 export const GUIDED_QUESTIONS = [
+  { code: 'symptomDuration', label: 'How long have you had this symptom?', when: ['*'], options: [option('today', 'Started today', null), option('fewDays', 'A few days', null), option('weekPlus', 'A week or longer', null), option('unsure', 'I am not sure', null)] },
+  { code: 'symptomChange', label: 'How has this symptom changed?', when: ['*'], options: [option('improving', 'Getting better', null), option('same', 'About the same', null), option('worsening', 'Getting worse', null), option('unsure', 'I am not sure', null)] },
   { code: 'onset', label: 'How did these symptoms begin?', when: ['fever', 'cough', 'nose', 'throat'], options: [
     option('sudden', 'Within a few hours', null, 'The symptoms came on quickly.'),
     option('gradual', 'Gradually over a day or two', null, 'The symptoms built up over time.'),
@@ -59,7 +61,7 @@ export const GUIDED_QUESTIONS = [
 ];
 export function guidedQuestions(symptoms, details = {}) {
   return GUIDED_QUESTIONS.filter((question) =>
-    (!question.when.length || question.when.some((code) => symptoms.includes(code))) &&
+    (!question.when.length || question.when.includes('*') || question.when.some((code) => symptoms.includes(code))) &&
     (!question.showWhen || question.showWhen.values.includes(details[question.showWhen.code])));
 }
 export function normalizeGuidedAnswers(input) {

@@ -9,7 +9,7 @@ const inlineQuestionCodes = ['coughKind', 'feverDuration'];
 
 function relevantQuestions(catalog, form) {
   return catalog.questionnaire.filter((question) =>
-    (!question.when.length || question.when.some((code) => form.symptoms.includes(code))) &&
+    (!question.when.length || question.when.includes('*') || question.when.some((code) => form.symptoms.includes(code))) &&
     (!question.showWhen || question.showWhen.values.includes(form.details[question.showWhen.code])));
 }
 export default function GuidedAssessment({ catalog, onComplete }) {
@@ -28,10 +28,14 @@ export default function GuidedAssessment({ catalog, onComplete }) {
   const heading = useRef(null);
   useEffect(() => { if (step > 0 || review) heading.current?.focus(); }, [step, review]);
   const activeQuestions = relevantQuestions(catalog, form);
-  const questions = activeQuestions.filter(({ code }) => !answeredInPicker.includes(code));
-  const safetyStep = questions.length + 1;
+  const questions = activeQuestions.filter(({ code, when }) => !answeredInPicker.includes(code) && !when.includes('*'));
+  const symptomQuestions = activeQuestions.filter(({ when }) => when.includes('*'));
+  const phaseTwoSections = catalog.symptoms.filter(({ code }) => form.symptoms.includes(code));
+  const phaseTwoCount = questions.length + (phaseTwoSections.length ? 1 : 0);
+  // Step 1 contains symptom-wise sections, then individual follow-up questions.
+  const safetyStep = questions.length + 2;
   const isSafetyCheck = step === safetyStep;
-  const question = questions[step - 1];
+  const question = questions[step - 2];
   const flags = Object.fromEntries(catalog.emergency.map(({ code }) =>
     [code, warningAnswer === 'unsure' ? 'unsure' : warnings.includes(code) ? 'yes' : 'no']));
   const hasCriticalAnswer = ((isSafetyCheck || review) && Object.values(flags).includes('yes')) ||
@@ -88,10 +92,10 @@ export default function GuidedAssessment({ catalog, onComplete }) {
       if (!failure.status || failure.status >= 500 || failure.status === 409) setUncertain(true);
     } finally { lock.current = false; setBusy(false); }
   }
-  const title = review ? 'Review your answers' : step === 0 ? 'What is bothering you?' : isSafetyCheck ? 'Final safety check' : question.label;
+  const title = review ? 'Review your answers' : step === 0 ? 'What is bothering you?' : isSafetyCheck ? 'Final safety check' : step === 1 && phaseTwoSections.length ? 'Questions about your symptoms' : question?.label;
   return <form className="sc-card sc-guided" onSubmit={submit}>
     <AssessmentSteps current={stage} />
-    <div className="sc-step-heading"><span className="sc-eyebrow">{question && !review ? `Follow-up ${step} of ${questions.length}` : `Stage ${stage} of 4`}</span><span>{review ? <ClipboardCheck size={20} aria-hidden="true" /> : <HeartPulse size={20} aria-hidden="true" />}</span></div>
+    <div className="sc-step-heading"><span className="sc-eyebrow">{!review && step > 0 && !isSafetyCheck ? `Follow-up ${step} of ${phaseTwoCount}` : `Stage ${stage} of 4`}</span><span>{review ? <ClipboardCheck size={20} aria-hidden="true" /> : <HeartPulse size={20} aria-hidden="true" />}</span></div>
     <h2 ref={heading} tabIndex={-1}>{title}</h2>
     {step === 0 && !review && <p>Select your symptoms and add any details you know.</p>}
     {isSafetyCheck && !review && <p>Before reviewing your answers, tell us if you are also experiencing any of these warning signs.</p>}
@@ -144,7 +148,19 @@ export default function GuidedAssessment({ catalog, onComplete }) {
             <span><strong>{label}</strong></span>
           </label>)}
         </fieldset>}
-      </> : <div className="sc-options" key={question.code}>
+      </> : step === 1 && phaseTwoSections.length ? <div className="sc-symptom-followups">
+        {phaseTwoSections.map((symptom) => <section className="sc-symptom-followup" key={symptom.code}>
+          <h3>{symptom.label}</h3>
+        </section>)}
+        <section className="sc-symptom-followup sc-shared-followups" aria-label="Questions for all selected symptoms">
+          <h3>For all selected symptoms</h3>
+          {symptomQuestions.map((item) => <label className="sc-context-field" key={item.code}>{item.label}
+            <select value={form.details[item.code] ?? ''} onChange={(event) => setAnswer('details', item.code, event.target.value)}>
+              <option value="">Choose an answer</option>{item.options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>)}
+        </section>
+      </div> : <div className="sc-options" key={question?.code}>
         {question.options.map((choice) => <label className={`sc-option${form.details[question.code] === choice.value ? ' is-selected' : ''}`} key={choice.value}><input type="radio" name={question.code} required value={choice.value} checked={form.details[question.code] === choice.value} onChange={() => setForm((old) => prune({ ...old, details: { ...old.details, [question.code]: choice.value } }))} /><span><strong>{choice.label}</strong>{choice.description && <small>{choice.description}</small>}</span></label>)}
       </div>}
     </fieldset>

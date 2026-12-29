@@ -2,3 +2,6 @@
 @media(max-width:1000px){.dd-panels{grid-template-columns:1fr}.dd-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.dd-side{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.dd-hero{padding:26px}.dd-hero-mark{display:none}.dd-metrics,.dd-side{grid-template-columns:1fr}.dd-card{padding:20px}.dd-actions a{width:100%;justify-content:center}.dd-queue-counts{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.dd-metric{transition:none}}
+
+.doctor-quick-links { display:flex; flex-wrap:wrap; gap:10px; margin-block:18px; }
+.doctor-quick-links a { padding:10px 14px; border:1px solid #deeaec; border-radius:10px; background:#fff; color:#176c61; font-weight:650; }

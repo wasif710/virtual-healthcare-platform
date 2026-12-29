@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import {
   ArrowLeft, ShieldCheck, Users, Stethoscope, House, Ambulance,
-  BookOpen, Map, ScrollText, BarChart3,
+  BookOpen, Map, ScrollText, BarChart3, PillBottle,
 } from 'lucide-react';
 import '../../styles/admin-workspace.css';
 
@@ -9,11 +9,12 @@ const pageIcons = {
   'Users & Access': Users,
   'Doctor Applications': Stethoscope,
   'Home Visit Oversight': House,
-  'Emergency Simulation': Ambulance,
+  'Dispatch Requests': Ambulance,
   'Wellness & Advisories': BookOpen,
   'Aggregated Disease Heatmap': Map,
   'Audit Log': ScrollText,
   'System Reports': BarChart3,
+  'Pharmacy Requests': PillBottle,
 };
 
 export default function AdminHeader({ id, title, description, dashboard = false }) {

@@ -48,9 +48,13 @@ test('Emergency assessment never offers routine doctor booking', async () => {
 test('Another owner or missing assessment is unavailable', async () => {
   await mocked(null, async () => assert.rejects(getSymptomDoctors(owner, id), (error) => error.status === 404));
 });
-test('No available matching doctors returns an honest empty result', async () => {
-  await mocked({ input: { age: 25, symptoms: ['other'] }, result: { level: 'urgent' } }, async () => {
-    const data = await getSymptomDoctors(owner, id, { now }); assert.deepEqual(data.doctors, []); assert.ok(data.specialties.length);
+test('Matching doctors with no available slots stay visible outside the bookable lists', async () => {
+  await mocked({ input: { age: 25, symptoms: ['vomiting'] }, result: { level: 'urgent' } }, async () => {
+    const data = await getSymptomDoctors(owner, id, { now });
+    assert.deepEqual(data.doctors, []);
+    assert.deepEqual(data.laterDoctors, []);
+    assert.equal(data.withoutSlots[0].professionalName, 'Demo doctor');
+    assert.equal(data.withoutSlots[0].nextSlot, null);
   }, async () => []);
 });
 test('The next Pakistan calendar day is offered separately from same-day slots', async () => {

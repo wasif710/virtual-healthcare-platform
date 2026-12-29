@@ -130,7 +130,7 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
       for (const migration of ['001-core.sql', '003-operational.sql', '004-consultation-reports.sql',
         '005-clinical-documents.sql', '006-billing.sql', '007-advance-booking.sql', '008-account-security.sql',
         '009-consultation-chat.sql', '010-home-visit-matching.sql', '011-pharmacy-fulfillment.sql',
-        '012-lab-collection-reports.sql', '013-home-visit-billing.sql']) {
+        '012-lab-collection-reports.sql', '013-home-visit-billing.sql', '016-wellness-edition-dates.sql']) {
         await setup.query(await readFile(new URL('../postgresql/' + migration, import.meta.url), 'utf8'));
       }
     } finally { await setup.end(); }
@@ -293,6 +293,11 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
       await admin.request(reviewPath, 'POST', review, 409);
       await admin.request(reviewPath, 'POST', { ...review, applicationVersion: 2 });
       assert.equal((await find()).some((item) => item.id === profileId), true);
+      const matching = await patient.request('/appointments/doctors?' + new URLSearchParams({
+        name: application.professionalName.toLowerCase(), specialty: 'pulmonology', city: 'Abbottabad',
+      }));
+      assert.ok(matching.doctors.some(({ id }) => id === profileId));
+      assert.equal((await patient.request('/appointments/doctors?name=NoMatchingNameForIntegration')).doctors.length, 0);
       const secondClient = await login(secondDoctor.email);
       const secondApplication = await secondClient.request('/doctors/application', 'POST', {
         ...application, professionalName: 'Synthetic General QA Doctor', specialty: 'general-medicine',
@@ -350,6 +355,8 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
     await t.test('Grouped symptom details persist and transfer to a patient-confirmed health case', async () => {
       const catalog = await patient.request('/symptoms/catalog');
       assert.ok(catalog.categories.some(({ symptoms }) => symptoms.some(({ code }) => code === 'rash')));
+      assert.ok(catalog.topics.some(({ label, symptoms }) => label === 'Asthma' && symptoms.includes('wheezing')));
+      assert.ok(catalog.symptomDetails.some(({ symptom, key }) => symptom === 'wheezing' && key === 'wheezingTiming'));
       const payload = {
         creationKey: randomUUID(), consent: true, age: 30, days: 2, severity: 'mild', symptoms: ['rash', 'cough'],
         details: { onset: 'gradual', coughKind: 'dry', breathing: 'normal', progress: 'same', risk: 'none' },
@@ -709,6 +716,8 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
       assert.deepEqual(request.record, replay.record);
       assert.equal(request.record.version, 1);
       const adminRecord = (await admin.request('/admin/pharmacy-requests')).records.find((row) => row.prescriptionId === issued.id);
+      const filtered = await admin.request('/admin/pharmacy-requests?reference=' + issued.id);
+      assert.deepEqual(filtered.records.map(({ prescriptionId }) => prescriptionId), [issued.id]);
       assert.deepEqual(Object.keys(adminRecord).sort(), ['prescriptionId', 'requestedAt', 'status', 'updatedAt', 'version']);
       await admin.request(adminPath(issued.id), 'PATCH', { status: 'fulfilled', version: 1 }, 409);
       const preparing = await admin.request(adminPath(issued.id), 'PATCH', { status: 'preparing', version: 1 });
@@ -738,7 +747,7 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
       const history = (await patient.request('/prescriptions')).records;
       assert.equal(history.find((row) => row.id === withdrawn.id).pharmacy.status, 'cancelled');
     });
-    await t.test('Billing protects appointment ownership, sandbox outcomes and VHP insurance decisions', async () => {
+    await t.test('Billing protects appointment ownership and verifies sandbox outcomes', async () => {
       async function newBooking(offset, owner = patient, fee = 500) {
         const { results: [published] } = await publishSlots(doctorUser._id, { slots: [slotInput(offset, 'in-person', fee)] });
         const { appointment } = await owner.request('/appointments/slots/' + published.slot.id + '/book', 'POST',
@@ -815,25 +824,12 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
       assert.equal((await second.request(otherUrl + '/reconcile', 'POST')).payment.status, 'cancelled');
       assert.equal((await second.request(otherUrl + '/checkout', 'POST')).checkoutUrl, undefined);
 
-      const insurance = { bookingId, planName: 'Fictional committee plan', reference: 'FICT-TEST-01', requestNote: '' };
-      const eligiblePath = '/insurance/eligible-appointments';
-      assert.ok((await patient.request(eligiblePath)).records.some((item) => item.bookingId === bookingId));
-      assert.ok(!(await second.request(eligiblePath)).records.some((item) => [bookingId, otherBooking].includes(item.bookingId)));
-      await second.request('/insurance', 'POST', insurance, 404);
-      await patient.request('/admin/insurance', 'GET', undefined, 403);
-      const submitted = await patient.request('/insurance', 'POST', insurance, 201);
-      assert.ok(!(await patient.request(eligiblePath)).records.some((item) => item.bookingId === bookingId));
-      assert.equal((await patient.request('/insurance', 'POST', insurance)).record.id, submitted.record.id);
-      assert.equal((await second.request('/insurance')).records.length, 0);
-      await doctor.request('/admin/insurance/' + submitted.record.id, 'PATCH',
-        { status: 'approved', version: 1, reviewNote: 'Fictional approval by VHP.' }, 403);
-      await admin.request('/admin/insurance/' + submitted.record.id, 'PATCH',
-        { status: 'approved', version: 1, reviewNote: 'Fictional approval by VHP.' });
-      assert.equal((await patient.request('/insurance?status=approved')).records[0].id, submitted.record.id);
-      const reject = await second.request('/insurance', 'POST', { ...insurance, bookingId: await newBooking(1080, second, 0) }, 201);
-      await admin.request('/admin/insurance/' + reject.record.id, 'PATCH',
-        { status: 'rejected', version: 1, reviewNote: 'Fictional rejection by VHP.' });
-      assert.equal((await second.request('/insurance?status=rejected')).records[0].id, reject.record.id);
+    });
+    await t.test('Retired insurance routes are unavailable to all roles', async () => {
+      for (const account of [patient, doctor, admin]) {
+        await account.request('/insurance', 'GET', undefined, 404);
+      }
+      await admin.request('/admin/insurance', 'GET', undefined, 404);
     });
     await t.test('Advance payment holds, stale callbacks, paid reschedules and payment review', async () => {
       const contenders = await Promise.all(['a', 'b'].map(async (label) =>
@@ -953,6 +949,17 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
       const entry = records.find((record) => record.id === item.id);
       assert.equal(entry.escalation.status, 'open');
       assert.equal('reason' in entry, false);
+      const oversight = '/care/home-visits?scope=admin&view=oversight';
+      const dashboard = await admin.request(oversight + '&queue=issues&search=' + encodeURIComponent(entry.patientName) + '&city=' + encodeURIComponent(entry.city));
+      assert.equal(dashboard.counts.issues, 1);
+      assert.equal(dashboard.pagination.total, 1);
+      assert.equal(dashboard.records[0].id, item.id);
+      assert.ok(dashboard.records[0].timeline.some((event) => event.action === 'requested'));
+      assert.ok(dashboard.records[0].timeline.every((event) => Object.keys(event).sort().join(',') === 'action,at'));
+      assert.equal(dashboard.records[0].reason, undefined);
+      assert.equal(dashboard.records[0].completionNote, undefined);
+      await patient.request(oversight, 'GET', undefined, 403);
+      await patient.request('/care/home-visits?scope=patient&view=oversight', 'GET', undefined, 403);
       const report = await admin.request('/admin/reports');
       assert.equal(report.escalations, 1);
       assert.ok(report.visits.requested >= 1 && report.consultations.completed >= 1);
@@ -996,6 +1003,14 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
       for (const aggregate of result.rows) {
         assert.deepEqual(Object.keys(aggregate).sort(), ['changeCount','city','count','disease','previousCount','synthetic','trend']);
       }
+      const chart = await patient.request(`/disease-map?month=${month}&history=12`);
+      assert.equal(chart.history.length, 12);
+      assert.deepEqual(chart.rows, result.rows);
+      assert.equal(chart.history.at(-2).month, previous);
+      assert.equal(chart.history.at(-2).rows.find((r) => r.city === city && r.disease === 'influenza').count, 3);
+      assert.ok(chart.history.at(-1).rows.every((r) => r.city !== city || r.disease !== 'dengue'));
+      assert.deepEqual(Object.keys(chart.history.at(-1).rows[0]).sort(), ['city','count','disease','synthetic']);
+      await client().request(`/disease-map?month=${month}&history=12`, 'GET', undefined, 401);
     });
     await t.test('Emergency simulation enforces unit uniqueness and Administrator audit recording', async () => {
       const input = { creationKey: randomUUID(), contactPhone: '+920000000000', city: 'Abbottabad', address: 'Synthetic simulated emergency address', description: 'Synthetic assistance simulation, no real emergency.' };
@@ -1007,6 +1022,12 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
       assert.equal((await patient.request('/emergencies', 'POST', input)).record.id, one.id);
       const two = (await second.request('/emergencies', 'POST', { ...input, creationKey: randomUUID() })).record;
       assert.equal((await second.request('/emergencies')).records.some((record) => record.id === one.id), false);
+      await patient.request('/emergencies?scope=admin&group=new', 'GET', undefined, 403);
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi', dateStyle: 'short' }).format(new Date(one.createdAt));
+      const queue = await admin.request(`/emergencies?scope=admin&group=new&city=abbott&search=${one.id}&from=${day}&to=${day}`);
+      assert.deepEqual(queue.records.map(({ id }) => id), [one.id]);
+      assert.ok(queue.counts.new >= 2);
+      await admin.request('/emergencies?scope=admin&from=2026-01-02&to=2026-01-01', 'GET', undefined, 400);
       const action = { action: 'dispatch', version: 1, unitReference: 'DEMO-01', note: 'Synthetic ambulance dispatch simulation.' };
       const dispatch = (id) => admin.request(`/emergencies/${id}/action`, 'POST', action);
       const attempts = await Promise.allSettled([dispatch(one.id), dispatch(two.id)]);
@@ -1019,6 +1040,11 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
       const arrived = (await admin.request(path, 'POST', { action: 'arrive', version: dispatched.version, note: 'Synthetic simulated ambulance arrived.' })).record;
       const completed = (await admin.request(path, 'POST', { action: 'complete', version: arrived.version, note: 'Synthetic simulation completed.' })).record;
       assert.equal(completed.status, 'completed');
+      const archive = await admin.request(`/emergencies?scope=admin&group=closed&search=${completed.id}`);
+      assert.deepEqual(archive.records.map(({ id, status }) => [id, status]), [[completed.id, 'completed']]);
+      assert.ok(archive.counts.closed > queue.counts.closed);
+      const completedOwner = dispatched.id === one.id ? patient : second;
+      assert.deepEqual((await completedOwner.request('/emergencies?status=completed')).records.find(({ id }) => id === completed.id).events.map(({ status }) => status), ['requested', 'dispatched', 'arrived', 'completed']);
       assert.equal((await admin.request(units)).units[0].available, true);
       assert.equal((await dispatch(other.id)).record.status, 'dispatched');
       const { rowCount } = await queryPostgres("SELECT 1 FROM vph.admin_audits WHERE actor=$1 AND action='emergency.simulation'", [adminUser._id]);
@@ -1032,12 +1058,28 @@ await test('Real PostgreSQL-only HTTP workflow regression checks (Zoom transport
         category: 'general', sourceTitle: 'Synthetic source', sourceUrl: 'https://example.test/reference' };
       const { article } = await admin.request('/wellness', 'POST', { ...content, creationKey: randomUUID() });
       const url = '/wellness/' + article.id;
+      const drafts = await admin.request('/wellness?scope=admin&status=draft');
+      assert.ok(drafts.counts.draft >= 1);
+      assert.ok(drafts.articles.some(({ id }) => id === article.id));
+      await patient.request('/wellness?scope=admin', 'GET', undefined, 403);
       await patient.request(url, 'GET', undefined, 404);
       await patient.request(url, 'PUT', { ...content, status: 'published', reviewConfirmed: true, version: 1 }, 403);
-      await admin.request(url, 'PUT', { ...content, status: 'published', reviewConfirmed: true, version: article.version });
-      assert.equal((await patient.request(url)).article.status, 'published');
-      assert.equal((await patient.request('/wellness?scope=reader&category=general&q=Fictional%20QA')).articles[0].id, article.id);
+      const published = await admin.request(url, 'PUT', { ...content, status: 'published', reviewConfirmed: true, version: article.version });
+      await queryPostgres("UPDATE vph.wellness_articles SET edition_date = DATE '2025-11-14' WHERE id = $1", [article.id]);
+      const readerArticle = (await patient.request(url)).article;
+      assert.equal(readerArticle.status, 'published');
+      assert.equal(readerArticle.editionDate, '2025-11-14');
+      assert.equal(readerArticle.publishedAt, published.article.publishedAt);
+      const library = await patient.request('/wellness?scope=reader&category=general&q=Fictional%20QA');
+      assert.equal(library.articles[0].id, article.id);
+      assert.equal(library.articles[0].editionDate, '2025-11-14');
+      assert.equal(library.counts, undefined);
+      await admin.request(url, 'PUT', { ...content, status: 'draft', reviewConfirmed: false, version: published.article.version });
+      await patient.request(url, 'GET', undefined, 404);
       assert.ok((await admin.request('/admin/audit')).records.some((entry) => entry.action === 'wellness.editorial'));
+      const editorial = await admin.request('/admin/audit?action=wellness.editorial');
+      assert.ok(editorial.records.length > 0);
+      assert.ok(editorial.records.every(({ action }) => action === 'wellness.editorial'));
     });
     await t.test('Exact cross-midnight reservations block overlap and permit adjacent times', async () => {
       const account = String(secondPatient._id), day = new Date(future + 4 * 86400000).toISOString().slice(0, 10), midnight = Date.parse(`${day}T00:00:00Z`);

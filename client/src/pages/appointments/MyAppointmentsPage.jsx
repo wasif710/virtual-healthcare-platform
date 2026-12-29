@@ -1,3 +1,5 @@
+import '../../styles/patient-workspace.css';
+import { todayRange } from '../../utils/localDate.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -94,7 +96,7 @@ function AppointmentCard({ appointment, onCancelled, now }) {
 
       <div className="d-flex flex-wrap gap-2 mb-3">
         <Link className="vh-button vh-button--outline" to={`/payments?bookingId=${appointment.bookingId}`}>
-          {appointment.bookingStatus === 'held' ? 'Continue to payment' : 'Payment, insurance & appointment options'}
+          {appointment.bookingStatus === 'held' ? 'Continue to payment' : 'Payment & appointment options'}
         </Link>
         {appointment.bookingStatus === 'confirmed' && <Link className="vh-button vh-button--outline"
           to={`/consultations?slotId=${appointment.slotId}&bookingId=${appointment.bookingId}`}>Open consultation details</Link>}
@@ -185,7 +187,7 @@ export default function MyAppointmentsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [notice, setNotice] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [dates, setDates] = useState({ from: '', through: '' });
+  const [dates, setDates] = useState(todayRange);
 
   const [result, setResult] = useState({
     status: 'loading',
@@ -253,7 +255,7 @@ export default function MyAppointmentsPage() {
   return (
     <main
       id="main-content"
-      className="account-page"
+      className="account-page patient-workspace patient-appointments"
       tabIndex={-1}
       aria-labelledby="appointments-title"
     >

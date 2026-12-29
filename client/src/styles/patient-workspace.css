@@ -1,0 +1,33 @@
+.patient-workspace {
+  --patient-line: #dbe8eb;
+  --patient-ink: #16394a;
+  --patient-teal: #086a61;
+}
+.patient-workspace .account-page__header,
+.patient-health .health-page__header {
+  padding: clamp(18px, 3vw, 34px);
+  border: 1px solid var(--patient-line);
+  border-radius: 20px;
+  background: linear-gradient(110deg, #e3f4ef, #f8fcfd);
+  color: var(--patient-ink);
+}
+.patient-workspace :is(.consult-card, .report-panel, .workspace-form, .health-card) {
+  border-color: var(--patient-line);
+  border-radius: 17px;
+  box-shadow: 0 5px 18px #173b4b08;
+}
+.patient-workspace :is(.consult-toolbar, .report-date-filters) {
+  border: 1px solid var(--patient-line);
+  border-radius: 14px;
+  padding: 14px;
+  background: #fff;
+}
+.patient-workspace :is(.consult-badge, .report-badge) { border-radius: 999px; }
+.patient-status { display: inline-block; border-radius: 999px; padding: 4px 10px; background: #edf4f7; color: #24475d; font-weight: 650; }
+.patient-status[data-status="paid"] { background: #e2f4ed; color: #0e5849; }
+.patient-status[data-status="failed"] { background: #fdeaea; color: #8c3139; }
+.patient-progress { list-style: none; margin: 14px 0; padding: 0; }
+.patient-progress li { padding: 0 12px 10px; border-inline-start: 3px solid #b6ddd5; }
+.patient-progress time { display: block; font-size: .85rem; color: #506779; }
+.patient-progress p { margin: 4px 0 0; }
+.patient-emergency .emergency-timeline li { border-inline-start: 3px solid #b6ddd5; padding-inline-start: 12px; }

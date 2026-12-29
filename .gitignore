@@ -4,6 +4,10 @@ node_modules/
 # Generated builds and test coverage
 dist/
 coverage/
+.vite/
+*.tsbuildinfo
+/output/
+/tmp/
 
 # Log files
 *.log
@@ -12,9 +16,36 @@ coverage/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
 
-# Uploaded user files
+# Private records, exports and backups
 uploads/
+backups/
+private/
+patient-records/
+medical-records/
+exports/
+*.dump
+*.backup
+*.bak
+*.sql
+!/server/postgresql/*.sql
+*.sql.gz
+*.bson
+*.db
+*.sqlite
+*.sqlite3
+
+# External surveillance data is held for publication approval.
+/datasets/VHP_Official_6_Disease_Cases_2026.csv
+/datasets/VHP_Official_6_Disease_Cases_Sources.md
+
+# One-off tool that updates the existing local development database.
+/server/scripts/import-heatmap-development.js
 
 # Archived MongoDB recovery source is kept separately from the submission.
 /legacy-mongodb/

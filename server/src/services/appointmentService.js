@@ -73,9 +73,9 @@ async function availableDoctor(profileId) {
   return profile;
 }
 
-export async function searchDoctors({ specialty, city, page, limit }) {
+export async function searchDoctors({ specialty, city, name, page, limit }) {
   const { records, total } = await discoverDoctors({
-    specialties: specialty ? [specialty] : undefined, city, page, limit,
+    specialties: specialty ? [specialty] : undefined, city, name, page, limit,
   });
 
   const nextSlots = await nextBookableSlots(records.map(({ id }) => id), new Date(Date.now() + BOOKING_NOTICE_MS));

@@ -1,3 +1,6 @@
+import { useAdminData } from '../../hooks/useAdminData.js';
+import { formatAppointmentTime } from '../../utils/appointmentFormatters.js';
+import '../../styles/home-visit-oversight.css';
 import AdminHeader from '../../components/admin/AdminHeader.jsx';
 import { useEffect, useRef, useState } from 'react';
 
@@ -219,6 +222,8 @@ function ApplicationReview({ application, onReviewed }) {
 }
 
 function AdminDoctorApplicationsPage() {
+  const overview = useAdminData('/admin/overview');
+  const counts = overview.data?.operations.applications;
   const [status, setStatus] = useState('pending');
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -301,6 +306,7 @@ function AdminDoctorApplicationsPage() {
   function handleReviewed(message) {
     setNotice(message);
     refreshApplications();
+    overview.refresh();
   }
 
   const selectedApplication = result.applications.find(
@@ -311,7 +317,7 @@ function AdminDoctorApplicationsPage() {
 
   return (
     <main id="main-content" className="account-page admin-workspace" tabIndex={-1} aria-labelledby="applications-title">
-      <div className="vh-container">
+      <div className="vh-container hv-workspace">
         <AdminHeader id="applications-title" title="Doctor Applications" description="Verify professional credentials and record an approval or rejection with clear feedback for the applicant." />
 
         {notice && (
@@ -321,22 +327,11 @@ function AdminDoctorApplicationsPage() {
         )}
 
         <div className="d-flex flex-wrap align-items-end gap-3 mb-4">
-          <div>
-            <label htmlFor="application-status" className="form-label">
-              Application status
-            </label>
-            <select
-              id="application-status"
-              className="form-select"
-              value={status}
-              onChange={changeStatus}
-            >
-              {statusOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+          <div className="hv-metrics w-100" role="group" aria-label="Application status">
+            {statusOptions.map(({ value, label }) => <button type="button" key={value} aria-pressed={status === value}
+              onClick={() => changeStatus({ target: { value } })}>
+              <span>{label}</span><strong>{counts ? value === 'all' ? Object.values(counts).reduce((sum, n) => sum + n, 0) : counts[value] ?? 0 : '—'}</strong>
+            </button>)}
           </div>
 
           <button
@@ -372,32 +367,16 @@ function AdminDoctorApplicationsPage() {
                     No applications found for this selection.
                   </p>
                 ) : (
-                  <ul className="list-unstyled mb-0">
-                    {result.applications.map((application) => (
-                      <li key={application.id} className="mb-3">
-                        <button
-                          type="button"
-                          className={`btn w-100 text-start p-3 ${
-                            selectedId === application.id
-                              ? 'btn-light border-primary'
-                              : 'btn-outline-secondary'
-                          }`}
-                          aria-pressed={selectedId === application.id}
-                          onClick={() => setSelectedId(application.id)}
-                        >
-                          <span className="d-block fw-semibold text-break">
-                            {application.professionalName}
-                          </span>
-                          <span className="d-block small mt-1">
-                            {application.specialty.replaceAll('-', ' ')}
-                          </span>
-                          <span className="d-block small mt-1">
-                            {application.city} · {application.status}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="admin-table-wrap"><table className="admin-table">
+                    <thead><tr><th scope="col">Applicant</th><th scope="col">City / submitted</th></tr></thead>
+                    <tbody>{result.applications.map((application) => <tr key={application.id}>
+                      <td><button className="btn btn-link p-0 text-start" type="button" aria-pressed={selectedId === application.id}
+                        onClick={() => setSelectedId(application.id)}>{application.professionalName}</button>
+                        <span className="admin-target">{application.specialty.replaceAll('-', ' ')}</span></td>
+                      <td>{application.city}<span className="admin-target">{formatAppointmentTime(application.submittedAt)}</span>
+                        <span className="admin-badge">{application.status}</span></td>
+                    </tr>)}</tbody>
+                  </table></div>
                 )}
 
                 <nav

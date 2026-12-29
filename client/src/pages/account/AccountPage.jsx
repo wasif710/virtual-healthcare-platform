@@ -1,10 +1,10 @@
 import '../../styles/admin-workspace.css';
+import '../../styles/admin-dashboard.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   ArrowLeft,
   LogOut,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react';
 
@@ -83,7 +83,7 @@ export default function AccountPage() {
   return (
     <main
       id="main-content"
-      className={`account-page${isAdmin ? ' admin-workspace' : ''}`}
+      className={`account-page${isAdmin ? ' admin-workspace admin-account' : ''}`}
       tabIndex={-1}
       aria-labelledby="account-title"
     >
@@ -92,21 +92,14 @@ export default function AccountPage() {
           <div>
             <h1 id="account-title">{isAdmin ? 'Administrator Account' : 'My account'}</h1>
             <p className="account-page__description">
-              {isAdmin ? 'Your administrator identity and current sign-in.' : isDoctor ? 'Your professional workspace, personal care and account details.' : 'Your care overview, account details and current sign-in.'}
+              {isAdmin ? 'Manage your profile and sign-in settings.' : isDoctor ? 'Your professional workspace, personal care and account details.' : 'Your care overview, account details and current sign-in.'}
             </p>
           </div>
 
           <div className="d-flex flex-wrap gap-3">
-            {isAdmin && (
-              <Link to="/admin" className="vh-button vh-button--primary">
-                <ShieldCheck size={18} aria-hidden="true" />
-                Administrator dashboard
-              </Link>
-            )}
-
-            <Link to="/" className="vh-button vh-button--outline">
+            <Link to={isAdmin ? '/admin' : '/'} className={isAdmin ? 'admin-account-back' : 'vh-button vh-button--outline'}>
               <ArrowLeft size={18} aria-hidden="true" />
-              Back to home
+              {isAdmin ? 'Back to dashboard' : 'Back to home'}
             </Link>
           </div>
         </header>
@@ -126,12 +119,13 @@ export default function AccountPage() {
             <div className="account-profile__identity-copy">
               <h2 id="account-profile-title">{user.fullName}</h2>
               <p>{user.email}</p>
+              {isAdmin && <p className="admin-account-role">Administrator</p>}
             </div>
 
             <span className="account-profile__status">Signed in</span>
           </div>
 
-          <dl className="account-profile__details">
+          {!isAdmin && <dl className="account-profile__details">
             <div>
               <dt>Full name</dt>
               <dd>{user.fullName}</dd>
@@ -145,7 +139,7 @@ export default function AccountPage() {
             <div>
               <dt>Account access</dt>
               <dd>
-                {isAdmin ? 'Administrator' : user.roles.map((role) => roleLabels[role] || role).join(' / ')}
+                {user.roles.map((role) => roleLabels[role] || role).join(' / ')}
               </dd>
             </div>
 
@@ -153,11 +147,16 @@ export default function AccountPage() {
               <dt>Member since</dt>
               <dd>{formatDate(user.createdAt)}</dd>
             </div>
-          </dl>
-          <PersonalProfileForm key={user.id} user={user} />
+          </dl>}
+          <div className={isAdmin ? 'admin-account-settings' : undefined}>
+            {isAdmin && <><h2>Profile settings</h2><p>Member since {formatDate(user.createdAt)}</p></>}
+            <PersonalProfileForm key={user.id} user={user} />
+          </div>
         </section>
 
         {isDoctor && !isAdmin && <ProfessionalProfileForm />}
+        <div className={isAdmin ? 'admin-account-security' : 'd-contents'} role={isAdmin ? 'group' : undefined} aria-labelledby={isAdmin ? 'admin-account-security-title' : undefined}>
+        {isAdmin && <h2 id="admin-account-security-title">Security &amp; session</h2>}
         <AccountSecurity />
         {!isDoctor && !isAdmin && <ApplicationStatus />}
 
@@ -209,6 +208,7 @@ export default function AccountPage() {
             </div>
           )}
         </section>
+        </div>
       </div>
     </main>
   );

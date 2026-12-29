@@ -78,7 +78,7 @@ export async function seedCommitteeFixtures(query, passwords, anchor, { roster, 
   for (let index = 1; index <= 5; index++) await appointment(`five:${index}`, 1, 2, former(index * 8 + 1));
   await appointment('second-doctor', 2, 1, former(2));
   await appointment('no-show', 1, 2, former(3), 'no-show');
-  const billing = await appointment('billing', 1, 1, future(3), 'scheduled');
+  await appointment('billing', 1, 1, future(3), 'scheduled');
 
   const input = { age: 30, symptoms: ['fever', 'cough', 'aches'], days: 2, severity: 'mild',
     flags: Object.fromEntries(EMERGENCY.map(({ code }) => [code, 'no'])),
@@ -119,9 +119,6 @@ export async function seedCommitteeFixtures(query, passwords, anchor, { roster, 
   await query(`INSERT INTO vph.lab_orders (id,appointment_id,creation_key,test_name,instructions)
     VALUES ($1,$2,$3,'Lab panel','No specific collection instructions recorded.') ON CONFLICT (id) DO NOTHING`,
   [demoId('lab-open'), primary.booking, uuid('lab-open')]);
-  await query(`INSERT INTO vph.insurance_requests (id,appointment_id,plan_name,reference,request_note)
-    VALUES ($1,$2,'Appointment review plan','VPH-DEMO-001','Internal VHP review.') ON CONFLICT (id) DO NOTHING`,
-  [demoId('insurance'), billing.booking]);
   await query(`INSERT INTO vph.home_visits (id,patient_id,doctor_id,patient_name,doctor_name,city,address,contact_phone,reason,creation_key)
     VALUES ($1,$2,$3,$4,$5,'Abbottabad','Simulated visit location','+12025550147',
     'Home consultation requested.',$6) ON CONFLICT (id) DO NOTHING`,

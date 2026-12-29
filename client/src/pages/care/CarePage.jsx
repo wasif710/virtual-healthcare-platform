@@ -1,3 +1,6 @@
+import '../../styles/patient-workspace.css';
+import DateTimeFields from '../../components/forms/DateTimeFields.jsx';
+import { todayWithoutTime } from '../../utils/localDate.js';
 import AdminHeader from '../../components/admin/AdminHeader.jsx';
 import VisitEscalation from '../../components/admin/VisitEscalation.jsx';
 import WorkspaceHeader from '../../components/doctor/WorkspaceHeader.jsx';
@@ -93,7 +96,7 @@ function RequestVisit({ onCreated }) {
     contactPhone: '',
     reason: '',
   });
-  const [preferredTimes, setPreferredTimes] = useState(['']);
+  const [preferredTimes, setPreferredTimes] = useState(() => [todayWithoutTime()]);
   const [doctorQuery, setDoctorQuery] = useState('');
   const [doctors, setDoctors] = useState([]);
   const [locationMatched, setLocationMatched] = useState(false);
@@ -219,7 +222,7 @@ function RequestVisit({ onCreated }) {
   function addPreferredTime() {
     clearLocationMatch();
     setPreferredTimes((previous) =>
-      previous.length >= 3 ? previous : [...previous, ''],
+      previous.length >= 3 ? previous : [...previous, todayWithoutTime()],
     );
   }
 
@@ -281,7 +284,7 @@ function RequestVisit({ onCreated }) {
       });
 
       setForm({ city: '', address: '', contactPhone: '', reason: '' });
-      setPreferredTimes(['']);
+      setPreferredTimes([todayWithoutTime()]);
       setDoctorQuery('');
       setDoctors([]);
       setDoctorId('');
@@ -399,18 +402,7 @@ function RequestVisit({ onCreated }) {
           </p>
           {preferredTimes.map((value, index) => (
             <div className="d-flex gap-2 mb-2" key={`preferred-time-${index}`}>
-              <label className="visually-hidden" htmlFor={`preferred-time-${index}`}>
-                Preferred time {index + 1}
-              </label>
-              <input
-                id={`preferred-time-${index}`}
-                className="form-control"
-                type="datetime-local"
-                step="300"
-                required
-                value={value}
-                onChange={(event) => updateTime(index, event.target.value)}
-              />
+              <DateTimeFields label={`Preferred visit ${index + 1}`} step={300} value={value} onChange={(time) => updateTime(index, time)} />
               {preferredTimes.length > 1 && (
                 <button
                   type="button"
@@ -517,7 +509,7 @@ function VisitCard({ initial, scope }) {
   const [record, setRecord] = useState(initial);
   const [action, setAction] = useState('');
   const [preferredTimeIndex, setPreferredTimeIndex] = useState('0');
-  const [proposedTime, setProposedTime] = useState('');
+  const [proposedTime, setProposedTime] = useState(todayWithoutTime);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -596,7 +588,7 @@ function VisitCard({ initial, scope }) {
       setRecord(action === 'reject' && data.record.status === 'requested' ? { ...record, status: 'rejected' } : data.record);
       setAction('');
       setNote('');
-      setProposedTime('');
+      setProposedTime(todayWithoutTime());
       setNotice('Home visit updated.');
     } catch (requestError) {
       setError(requestError.message);
@@ -726,21 +718,13 @@ function VisitCard({ initial, scope }) {
             )}
 
             {action === 'propose_time' && (
-              <label className="form-label d-block">
-                Suggested visit start time
-                <input
-                  className="form-control mt-1"
-                  type="datetime-local"
-                  step="300"
-                  required
-                  value={proposedTime}
-                  onChange={(event) => setProposedTime(event.target.value)}
-                />
+              <div>
+                <DateTimeFields label="Suggested visit" step={300} value={proposedTime} onChange={setProposedTime} />
                 <span className="form-text">
                   Proposed visit duration is one hour. Patient confirmation is
                   required before it becomes scheduled.
                 </span>
-              </label>
+              </div>
             )}
 
             {['reject', 'cancel', 'complete'].includes(action) && (
@@ -838,7 +822,7 @@ function VisitList({ scope, page, onPage }) {
         <p className="consult-note">No home visits found.</p>
       )}
 
-      {scope === 'doctor' && !state.loading && !state.error && <><p className="workspace-note">Home visits on this page · Pakistan time</p><div className="workspace-summary"><div><strong>{state.records.filter((item) => ['requested', 'time_proposed'].includes(item.status)).length}</strong><span>Time agreements</span></div><div><strong>{state.records.filter((item) => ['scheduled', 'assigned', 'accepted'].includes(item.status)).length}</strong><span>Scheduled / assigned</span></div><div><strong>{state.records.filter((item) => item.status === 'in_progress').length}</strong><span>Visits in progress</span></div></div></>}
+      {scope === 'doctor' && !state.loading && !state.error && <><h2 className="h5">Assigned visit queue</h2><p className="workspace-note">Visit counts on this page · Pakistan time</p><div className="workspace-summary"><div><strong>{state.records.filter((item) => ['requested', 'time_proposed'].includes(item.status)).length}</strong><span>Time agreements</span></div><div><strong>{state.records.filter((item) => ['scheduled', 'assigned', 'accepted'].includes(item.status)).length}</strong><span>Scheduled / assigned</span></div><div><strong>{state.records.filter((item) => item.status === 'in_progress').length}</strong><span>Visits in progress</span></div></div></>}
       <div className="consult-doctors">
         {state.records.map((record) => (
           <VisitCard key={record.id + ':' + record.version} initial={record} scope={scope} />
@@ -949,7 +933,7 @@ function ClinicalEditor({ consultation }) {
 
       {record && (
         <>
-          {context && <div className="clinical-context"><section className="consult-shared-case"><h4 className="h6">Shared case at booking</h4><strong>{context.sharedCase?.title || record.title}</strong><p className="consult-prose mb-0">{context.sharedCase?.description}</p><p className="workspace-note mt-2 mb-0">Patient-consented snapshot · Shared {formatAppointmentTime(context.sharedCase?.sharedAt || context.bookedAt)}</p></section><details className="consult-subsection mb-4"><summary className="fw-semibold">View completed consultation summary</summary>{Object.entries(context.consultation?.summary || {}).map(([field, text]) => <section key={field} className="consult-summary-section"><h4 className="h6">{({ complaint: 'Presenting concern', findings: 'Clinical findings', assessment: 'Clinical assessment', advice: 'Care advice', followUp: 'Follow-up advice' })[field] || field}</h4><p className="consult-prose mb-0">{text}</p></section>)}</details></div>}
+          {context && <div className="clinical-context"><h3 className="h6">Clinical context</h3><section className="consult-shared-case"><h4 className="h6">Shared case at booking</h4><strong>{context.sharedCase?.title || record.title}</strong><p className="consult-prose mb-0">{context.sharedCase?.description}</p><p className="workspace-note mt-2 mb-0">Patient-consented snapshot · Shared {formatAppointmentTime(context.sharedCase?.sharedAt || context.bookedAt)}</p></section><details className="consult-subsection mb-4"><summary className="fw-semibold">View completed consultation summary</summary>{Object.entries(context.consultation?.summary || {}).map(([field, text]) => <section key={field} className="consult-summary-section"><h4 className="h6">{({ complaint: 'Presenting concern', findings: 'Clinical findings', assessment: 'Clinical assessment', advice: 'Care advice', followUp: 'Follow-up advice' })[field] || field}</h4><p className="consult-prose mb-0">{text}</p></section>)}</details></div>}
           <h4 className="h6">Current case status</h4>
           <p>
             Case: <strong>{record.status}</strong>
@@ -1128,7 +1112,7 @@ export default function CarePage({ scope = 'patient', clinical = false }) {
   return (
     <main
       id="main-content"
-      className={`account-page${scope === 'doctor' ? ' doctor-workspace' : scope === 'admin' ? ' admin-workspace' : ''}`}
+      className={`account-page${scope === 'doctor' ? ' doctor-workspace' : scope === 'admin' ? ' admin-workspace' : ' patient-workspace'}`}
       tabIndex={-1}
       aria-labelledby="care-title"
     >

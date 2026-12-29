@@ -1,36 +1,115 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Users, Stethoscope, House, Ambulance, BookOpen, Map, ScrollText, BarChart3, ArrowRight, ClipboardList } from 'lucide-react';
+import { Users, Stethoscope, House, Ambulance, BookOpen, Map, BarChart3, ArrowRight, ClipboardList, Wallet, UserRound } from 'lucide-react';
 import AdminHeader from '../../components/admin/AdminHeader.jsx';
 import { AdminFeedback, AdminRefresh } from '../../components/admin/AdminControls.jsx';
+import ServiceTrendChart from '../../components/reports/ServiceTrendChart.jsx';
 import { useAdminData } from '../../hooks/useAdminData.js';
-const modules = [
-  ['/admin/users', Users, 'Users & Access', 'Review accounts, suspend or restore access and invalidate existing sessions.'],
-  ['/admin/doctor-applications', Stethoscope, 'Doctor Applications', 'Check credentials and give applicants a clear approval or rejection decision.'],
-  ['/admin/home-visits', House, 'Home Visit Oversight', 'Monitor doctor–patient time agreements and track operational escalations.'],
-  ['/admin/pharmacy-requests', ClipboardList, 'Pharmacy Requests', 'Review statuses in the pharmacy fulfillment simulation.'],
-  ['/admin/emergencies', Ambulance, 'Emergency Simulation', 'Manage simulated ambulance requests, unit references and response stages.'],
-  ['/admin/wellness', BookOpen, 'Wellness & Advisories', 'Prepare articles and source-backed preventive-care advisories for editorial review.'],
-  ['/admin/heatmap', Map, 'Aggregated Disease Heatmap', 'Review platform reports with privacy thresholds and city/month filters.'],
-  ['/admin/audit', ScrollText, 'Audit Log', 'Review administrative action attempts and their recorded response outcomes.'],
-  ['/admin/reports', BarChart3, 'System Reports', 'Inspect account and operational totals, then export an aggregate snapshot.'],
+import { actionLabel } from '../../utils/adminAuditLabels.js';
+import { formatAppointmentTime } from '../../utils/appointmentFormatters.js';
+import '../../styles/reports.css';
+import '../../styles/admin-dashboard.css';
+
+const shortcuts = [
+  ['/admin/users', Users, 'Users & Access'],
+  ['/admin/wellness', BookOpen, 'Wellness & Advisories'],
+  ['/admin/reports', BarChart3, 'System Reports'],
+  ['/admin/heatmap', Map, 'Disease Heatmap'],
+  ['/admin/pharmacy-requests', ClipboardList, 'Pharmacy Requests'],
+  ['/admin/account', UserRound, 'Administrator Account'],
 ];
+
+const outcomes = { succeeded: 'Succeeded', failed: 'Failed', unconfirmed: 'Unconfirmed' };
+
 export default function AdminOverviewPage() {
-  const { data, error, loading, refresh } = useAdminData('/admin/overview');
+  const overview = useAdminData('/admin/overview');
+  const activity = useAdminData('/admin/audit');
+  const analytics = useAdminData('/admin/analytics');
+  const [period, setPeriod] = useState('weekly');
   useEffect(() => { document.title = 'Administrator Dashboard | Virtual Healthcare'; }, []);
+
+  const { data } = overview;
+  const operations = data?.operations;
+  const reviews = analytics.data?.pendingPaymentReviews;
   const metrics = [
-    ['Total accounts', data?.accounts.total, Users, '/admin/users', 'All registered account records'],
-    ['Pending applications', data?.operations.applications.pending || (data ? 0 : null), Stethoscope, '/admin/doctor-applications', 'Waiting for credential review'],
-    ['Open visit escalations', data?.operations.escalations, House, '/admin/home-visits', 'Operational follow-up needed'],
-    ['Simulation requests', data?.operations.emergency.requested || (data ? 0 : null), Ambulance, '/admin/emergencies', 'Awaiting simulated response'],
+    ['Doctor applications', operations && (operations.applications.pending ?? 0), Stethoscope, '/admin/doctor-applications', 'Awaiting credential review'],
+    ['New dispatch requests', operations && (operations.emergency.requested ?? 0), Ambulance, '/admin/emergencies?group=new', 'Awaiting review'],
+    ['Open home visit issues', operations?.escalations, House, '/admin/home-visits?queue=issues', 'Awaiting resolution'],
+    ['Pending payment reviews', reviews && Object.values(reviews).reduce((sum, count) => sum + count, 0), Wallet, '/admin/payment-reviews', 'Refunds, disputes and late payments'],
   ];
-  return <main id="main-content" className="account-page admin-workspace" tabIndex={-1} aria-labelledby="admin-title"><div className="vh-container">
-    <AdminHeader id="admin-title" title="Administrator Dashboard" description="Manage platform access, monitor service workflows and keep administrative decisions accountable." dashboard />
-    <div className="admin-toolbar"><span className="admin-muted">{data ? `Updated ${new Date(data.operations.generatedAt).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })} · Pakistan time` : 'Current platform overview'}</span><AdminRefresh onClick={refresh} disabled={loading} /></div>
-    <AdminFeedback loading={loading} error={error} />
-    <div className="admin-metrics">{metrics.map(([title, count, Icon, path, caption]) => <Link to={path} key={title} className="admin-metric"><span>{title}<Icon size={21} aria-hidden="true" /></span><strong>{count ?? '—'}</strong><small>{caption}</small></Link>)}</div>
-    {data?.accounts.unclassified > 0 && <p className="alert alert-warning">{data.accounts.unclassified} accounts have an unclassified status and require access review.</p>}
-    {data?.operations.auditUnconfirmed > 0 && <p className="admin-note">{data.operations.auditUnconfirmed} administrative action outcomes are unconfirmed. Review the Audit Log and the affected record before retrying.</p>}
-    <h2 className="admin-section-title">Management workspaces</h2><div className="admin-modules">{modules.map(([path, Icon, title, description]) => <Link key={path} to={path} className="admin-module"><span className="admin-module-icon"><Icon size={23} aria-hidden="true" /></span><h3>{title}</h3><p>{description}</p><span>Open workspace<ArrowRight size={16} aria-hidden="true" /></span></Link>)}</div>
-  </div></main>;
+
+  function refresh() {
+    overview.refresh();
+    activity.refresh();
+    analytics.refresh();
+  }
+
+  return (
+    <main id="main-content" className="account-page admin-workspace admin-dashboard" tabIndex={-1} aria-labelledby="admin-title">
+      <div className="vh-container">
+        <AdminHeader id="admin-title" title="Administrator Dashboard" description="Review work awaiting action and recent platform activity." dashboard />
+        <section aria-labelledby="admin-attention" className="admin-dash-section">
+          <div className="admin-dash-heading">
+            <div><h2 id="admin-attention">Needs attention</h2>
+              {operations?.generatedAt && <p>Updated {formatAppointmentTime(operations.generatedAt)} · Pakistan time</p>}
+            </div>
+            <AdminRefresh onClick={refresh} disabled={overview.loading || activity.loading || analytics.loading} />
+          </div>
+          <AdminFeedback loading={overview.loading} error={overview.error} />
+          <div className="admin-dash-metrics">
+            {metrics.map(([title, count, Icon, path, caption]) => (
+              <Link to={path} key={title} className="admin-dash-metric">
+                <span><Icon size={20} aria-hidden="true" />{title}</span>
+                <strong>{count ?? '—'}</strong>
+                <small>{caption}</small>
+              </Link>
+            ))}
+          </div>
+          {data?.accounts.unclassified > 0 && <p className="alert alert-warning">{data.accounts.unclassified} accounts require access review.</p>}
+          {operations?.auditUnconfirmed > 0 && <p className="admin-note">{operations.auditUnconfirmed} administrative actions have an unconfirmed outcome. Check the Audit Log before retrying.</p>}
+        </section>
+
+        <div className="admin-dash-grid">
+          <section className="admin-dash-panel" aria-labelledby="admin-activity">
+            <div className="admin-dash-heading">
+              <h2 id="admin-activity">Recent activity</h2>
+              <Link to="/admin/audit">View Audit Log <ArrowRight size={15} aria-hidden="true" /></Link>
+            </div>
+            <AdminFeedback loading={activity.loading} error={activity.error} />
+            {activity.data?.records.length === 0 && <p>No administrative actions have been recorded yet.</p>}
+            {activity.data?.records.length > 0 && <ul className="admin-dash-activity">
+              {activity.data.records.slice(0, 5).map((record) => (
+                <li key={record.id}>
+                  <div><strong>{actionLabel(record)}</strong><small>{record.actorName} · {formatAppointmentTime(record.createdAt)}</small></div>
+                  <span className={`admin-badge admin-badge--${record.outcome}`}>{outcomes[record.outcome] ?? record.outcome}</span>
+                </li>
+              ))}
+            </ul>}
+          </section>
+
+          <section className="admin-dash-panel" aria-labelledby="admin-shortcuts">
+            <div className="admin-dash-heading"><h2 id="admin-shortcuts">Quick access</h2></div>
+            <ul className="admin-dash-shortcuts">
+              {shortcuts.map(([path, Icon, title]) => (
+                <li key={path}><Link to={path}><Icon size={18} aria-hidden="true" /><span>{title}</span><ArrowRight size={15} aria-hidden="true" /></Link></li>
+              ))}
+            </ul>
+            {data && <p className="admin-dash-accounts">{data.accounts.total.toLocaleString()} accounts · {data.accounts.doctors.toLocaleString()} approved doctors</p>}
+          </section>
+        </div>
+
+        <section className="admin-dash-panel admin-dash-section" aria-labelledby="admin-trend">
+          <div className="admin-dash-heading">
+            <div><h2 id="admin-trend">Completed consultations</h2><p>Online and in person · Pakistan time</p></div>
+            <div className="admin-dash-period" aria-label="Reporting period" role="group">
+              <button className="btn btn-outline-secondary" type="button" onClick={() => setPeriod('weekly')} aria-pressed={period === 'weekly'}>Weekly</button>
+              <button className="btn btn-outline-secondary" type="button" onClick={() => setPeriod('monthly')} aria-pressed={period === 'monthly'}>Monthly</button>
+            </div>
+          </div>
+          <AdminFeedback loading={analytics.loading} error={analytics.error} />
+          {analytics.data && <ServiceTrendChart rows={analytics.data[period].slice(-6)} monthly={period === 'monthly'} title="Completed consultations" />}
+        </section>
+      </div>
+    </main>
+  );
 }

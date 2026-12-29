@@ -21,6 +21,8 @@ export const DOCTOR_SPECIALTIES = [
   { value: 'ent', label: 'Ear, Nose and Throat' },
   { value: 'urology', label: 'Urology' },
   { value: 'general-surgery', label: 'General Surgery' },
+  { value: 'rheumatology', label: 'Rheumatology' },
+  { value: 'dentistry', label: 'Dentistry' },
 ];
 
 export const DOCTOR_SPECIALTY_VALUES =

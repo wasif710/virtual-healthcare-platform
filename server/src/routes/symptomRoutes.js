@@ -27,7 +27,7 @@ import {
 } from '../services/symptomEngine.js';
 
 import { GUIDED_QUESTIONS, guidedQuestions, normalizeGuidedAnswers, hasEmergencyAnswer } from '../constants/symptomQuestionnaire.js';
-import { SYMPTOM_CATEGORIES, SYMPTOM_DETAILS, describeSymptomDetails } from '../constants/symptomCatalog.js';
+import { SYMPTOM_CATEGORIES, SYMPTOM_DETAILS, SYMPTOM_TOPICS, describeSymptomDetails } from '../constants/symptomCatalog.js';
 
 const router = Router();
 
@@ -94,7 +94,7 @@ export const assessmentSchema = z
       for (const [code, value] of Object.entries(input.answers)) {
         if (value !== normalized.answers[code]) context.addIssue({ code: 'custom', path: ['answers', code], message: 'Answer conflicts with the selected option.' });
       }
-      for (const question of guided) {
+      for (const question of guided.filter(({ when }) => !when.includes('*'))) {
         if (!emergency && !input.details[question.code]) context.addIssue({ code: 'custom', path: ['details', question.code], message: 'Choose an option for this question.' });
       }
       for (const key of Object.keys(input.details)) {
@@ -157,6 +157,7 @@ router.get('/catalog', (req, res) => {
     data: {
       symptoms: SYMPTOMS,
       categories: SYMPTOM_CATEGORIES,
+      topics: SYMPTOM_TOPICS,
       symptomDetails: SYMPTOM_DETAILS,
       emergency: EMERGENCY,
       followUp: FOLLOW_UP,

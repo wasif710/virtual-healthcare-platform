@@ -67,18 +67,27 @@ export async function updatePersonalProfile(user, fullName) {
   return { ...record, roles: user.roles };
 }
 
-export async function listAccounts({ status, search, page }) {
+export async function listAccounts({ status, search, page, role = 'all', sort }) {
+  const order = sort === 'last-sign-in' ? '"lastLoginAt" DESC NULLS LAST, "createdAt" DESC, "_id" DESC' : '"createdAt" DESC, "_id" DESC';
   const { rows: [result] } = await sql(`
     WITH filtered AS (
       SELECT ${fields} FROM vph.users
-      WHERE ($1 = 'all' OR account_status = $1)
+      WHERE ($1 = 'all' OR COALESCE(account_status, 'unclassified') = $1)
         AND ($2 = '' OR strpos(lower(full_name), lower($2)) > 0 OR strpos(lower(email), lower($2)) > 0)
+        AND ($4 = 'all' OR $4 = ANY(roles) OR ($4 = 'patient' AND NOT (roles && ARRAY['admin','doctor']::text[])))
     ), paged AS (
-      SELECT * FROM filtered ORDER BY "createdAt" DESC, "_id" DESC OFFSET $3 LIMIT 12
+      SELECT * FROM filtered ORDER BY ${order} OFFSET $3 LIMIT 12
+    ), labelled AS (
+      SELECT paged.*, (
+        EXISTS (SELECT 1 FROM vph.health_cases h WHERE h.user_id = paged."_id"
+          AND h.information_source = 'synthetic' AND h.title = 'Synthetic VHP heatmap test data')
+        OR EXISTS (SELECT 1 FROM vph.doctor_profiles d WHERE d.user_id = paged."_id"
+          AND d.registration_number LIKE 'SYNTH-HEATMAP-%')
+      ) AS "seededTestAccount" FROM paged
     )
     SELECT (SELECT count(*)::int FROM filtered) AS total,
-      COALESCE(jsonb_agg(paged ORDER BY "createdAt" DESC, "_id" DESC), '[]') AS records FROM paged
-  `, [status, search ?? '', (page - 1) * 12]);
+      COALESCE(jsonb_agg(labelled ORDER BY ${order}), '[]') AS records FROM labelled
+  `, [status, search ?? '', (page - 1) * 12, role]);
   return { total: result.total, records: result.records.map((row) => account({
     ...row, createdAt: new Date(row.createdAt), lastLoginAt: row.lastLoginAt && new Date(row.lastLoginAt),
   })) };

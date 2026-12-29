@@ -2,7 +2,7 @@ import { auditAdministratorAction } from '../middleware/auditAdministratorAction
 import { Router } from 'express';
 import { z } from 'zod';
 
-import { findArticle, listArticles, saveDraft, updateArticle } from '../services/wellnessStore.js';
+import { countArticlesByStatus, findArticle, listArticles, saveDraft, updateArticle } from '../services/wellnessStore.js';
 
 import {
   requireAuth,
@@ -124,6 +124,7 @@ function publicArticle(record, detailed = false) {
     version: record.version,
     editorialReviewedAt: record.editorialReviewedAt,
     publishedAt: record.publishedAt,
+    editionDate: record.editionDate,
     updatedAt: record.updatedAt,
     ...(detailed
       ? {
@@ -161,18 +162,24 @@ router.get('/', async (req, res) => {
   }
 
   const limit = 12;
-  const { records, total } = await listArticles({
-    status: query.scope === 'reader' ? 'published' : query.status === 'all' ? undefined : query.status,
-    category: query.category === 'all' ? undefined : query.category,
-    search: query.q,
-    page,
-    limit,
-  });
+  const isAdmin = query.scope === 'admin';
+  const [{ records, total }, counts] = await Promise.all([
+    listArticles({
+      status: isAdmin ? query.status === 'all' ? undefined : query.status : 'published',
+      category: query.category === 'all' ? undefined : query.category,
+      search: query.q,
+      page,
+      limit,
+      orderByPublication: !isAdmin,
+    }),
+    isAdmin ? countArticlesByStatus() : null,
+  ]);
 
   return res.json({
     success: true,
     data: {
       articles: records.map((record) => publicArticle(record)),
+      ...(counts && { counts }),
       pagination: {
         page,
         total,

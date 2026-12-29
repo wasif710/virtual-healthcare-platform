@@ -1,3 +1,4 @@
+import '../../styles/patient-workspace.css';
 import { useEffect, useState } from 'react';
 import { HeartPulse } from 'lucide-react';
 import { Link } from 'react-router';
@@ -82,7 +83,7 @@ export default function MyHealthPage() {
   return (
     <main
       id="main-content"
-      className="vh-container health-page"
+      className="vh-container health-page patient-workspace patient-health"
       tabIndex={-1}
       aria-labelledby="my-health-title"
     >
@@ -95,21 +96,11 @@ export default function MyHealthPage() {
           <p className="health-eyebrow">Personal care</p>
           <h1 id="my-health-title">My Health</h1>
           <p>
-            Your health information and care concerns, organised
-            in one place.
+            Your profile, care cases and visit history.
           </p>
           <Link to="/laboratory" className="vh-button vh-button--outline">Lab orders and reports</Link>
         </div>
       </header>
-
-      <div className="health-introduction">
-        <strong>Your account stays with you.</strong>
-        <p>
-          Open a case when you need care and keep its history
-          afterwards. Creating a case does not mean you have a
-          confirmed disease.
-        </p>
-      </div>
 
       <LabReleaseNotices />
       <VisitTimeline />

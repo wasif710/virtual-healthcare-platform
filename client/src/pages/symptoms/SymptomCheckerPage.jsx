@@ -81,7 +81,7 @@ function Result({ assessment, historical }) {
       aria-labelledby="sc-result-title"
     >
       {!historical && <AssessmentSteps current={3} />}
-      <h2 id="sc-result-title" ref={heading} tabIndex={-1}>{presentation.title}</h2>
+      <h2 id="sc-result-title" ref={heading} tabIndex={-1}>{emergency ? 'Emergency warning' : presentation.title}</h2>
 
       <p
         className="sc-action"
@@ -89,7 +89,7 @@ function Result({ assessment, historical }) {
       >
         {presentation.action}
       </p>
-      {emergency ? <Link className="sc-button" to="/emergency-help">Open Emergency Help</Link> : <>
+      {emergency ? <div className="sc-care-next" role="alert"><strong>Seek emergency medical help now.</strong><p>Your answers indicate a potentially serious warning sign.</p><ul>{result.reasons.map((reason, index) => <li key={result.matchedRules[index]}>{reason}</li>)}</ul><p>Contact local emergency services or visit the nearest emergency department. Do not wait for routine booking. Do not drive yourself if seriously unwell.</p><Link className="sc-button" to="/emergency-help">Open Emergency Help</Link></div> : <>
         {assessment.recommendedSpecialty && <p><strong>Suggested specialty</strong> · {assessment.recommendedSpecialty.label}</p>}
         <div className="sc-toolbar"><button type="button" onClick={() => setShowDoctors(true)}>See recommended doctors</button></div>
       </>}

@@ -1,6 +1,24 @@
 # VHP verification report
 
-## Final committee acceptance on 10 December 2026
+## Submission verification
+
+The release candidate was verified from clean lockfile installs on Windows with Node.js 24.18.0 and PostgreSQL 17. The PostgreSQL integration suite and startup checks used disposable databases. Zoom and Safepay responses in the integration suite were simulated.
+
+| Check | Before submission fixes | After submission fixes |
+| --- | --- | --- |
+| Backend regression suite | 120 passed | 120 passed, zero failed or skipped |
+| PostgreSQL HTTP integration | 38 passed | 38 passed, zero failed or skipped |
+| Fresh database | Migrations applied successfully in integration, with `016` listed separately in the setup guide | All 13 fresh-install migrations verified in order, including the Wellness edition date column |
+| Frontend lint and production build | Both passed | Both passed from clean installs |
+| Production routing | Startup and direct routes worked from the normal path. The SPA fallback returned HTTP 500 from a dot-prefixed parent directory. | Production startup, health checks, home page, direct appointment route, static assets and unknown API handling passed from both a path with spaces and a path under a dot-prefixed parent directory. |
+| npm dependency advisories | Five production findings. The full frontend audit also flagged Vite. | Full frontend and backend audits each reported zero vulnerabilities after compatible lockfile updates. |
+| Git whitespace | Two issues | `git diff --check` passed |
+| Fictional committee seed | Dry-run rolled back | Dry-run passed on the fresh schema, and the database still had zero accounts before heatmap verification. |
+| Synthetic heatmap seed | No fresh seed-and-cleanup check in the initial audit | Created 1,200 fictional patient accounts, 12 fictional doctor accounts and 1,200 labelled synthetic reports. Cleanup removed the fixtures and left zero accounts in the disposable database. |
+
+The integration suite also verified that retired insurance routes are unavailable. Live Zoom video, provider-delivered Safepay webhooks and public deployment were outside this verification run. Earlier provider and browser evidence remains below.
+
+## Committee verification on 10 December 2026
 
 | Check | Observed result |
 | --- | --- |
@@ -35,7 +53,7 @@ The local Phase 6 release was verified on 5 December 2026 using Node.js 24.18.0 
 | Safepay Sandbox | Phase 5 provider-backed PKR 500 success persisted across refresh. Cancellation returned to VHP with an unconfirmed provider status. Retry used the same tracker. The authenticated provider-delivered failure event still requires the approved HTTPS test endpoint. Local signature, failure, and replay cases passed using simulated delivery. |
 | Zoom | Phase 2 verified test-account authorization, disposable provider meeting creation, returned guest-link data and provider deletion. Phase 6 verified application lifecycle with simulated Zoom transport. A live audio/video call from the committee demo is a separate manual check if required. |
 | Heatmap tiles and maps | Phase 5 verified public sample endpoints. Phase 6 exercised the aggregate page, synthetic provenance and privacy thresholds. |
-| Emergency and VHP insurance | Simulation and internal review respectively. The HTTP suite exercised status changes and permissions. |
+| Emergency | The HTTP suite exercised dispatch simulation status changes and permissions. |
 
 ## Legacy database retirement
 

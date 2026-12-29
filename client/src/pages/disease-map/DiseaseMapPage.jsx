@@ -1,12 +1,28 @@
 import AdminHeader from '../../components/admin/AdminHeader.jsx';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 
 import { apiRequest } from '../../api/apiClient.js';
 import { useAuth } from '../../hooks/useAuth.js';
+import { publishedChartData } from './publishedChartData.js';
 
 import 'leaflet/dist/leaflet.css';
 import '../../styles/disease-map.css';
+
+const DiseaseCharts = lazy(() => import('./DiseaseCharts.jsx'));
+
+function DiseaseChartSummary({ model }) {
+  const { total, distribution, leaders, change } = model;
+  const count = (value) => value == null ? 'Unavailable' : value.toLocaleString();
+  return <div className="dm-stats dm-chart-stats">
+    <article><span>Published patient-disease counts</span><strong>{count(total ?? 0)}</strong></article>
+    <article><span>Reported disease categories</span><strong>{distribution.length}</strong></article>
+    <article><span>Most reported disease</span><strong>{leaders.map((item) => item.name).join(', ') || '—'}</strong>
+      {leaders.length > 0 && <small>{count(leaders[0].count)} per listed disease</small>}</article>
+    <article><span>Month-over-month change</span><strong>{change == null ? '—' : change > 0 ? '+' + count(change) : count(change)}</strong>
+      {change != null && <small>Patient-disease counts</small>}</article>
+  </div>;
+}
 
 function currentMonth() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -141,7 +157,7 @@ function DiseaseMap({ rows, cities, diseases, selectedCity, onSelectCity }) {
   );
 }
 
-function ReportEditor({ record, cities, diseases }) {
+function ReportEditor({ record, cities, diseases, onSaved }) {
   const [details, setDetails] = useState(null);
   const [form, setForm] = useState({
     disease: '',
@@ -200,10 +216,8 @@ function ReportEditor({ record, cities, diseases }) {
       }));
 
       setConfirmed(false);
-      setMessage(
-        `Saved for ${data.report.reportingMonth}. `
-        + 'Refresh the map to load updated published groups.',
-      );
+      setMessage(`Saved for ${data.report.reportingMonth}.`);
+      onSaved();
     } catch (error) {
       setMessage(
         `${error.message} Reload the saved report if the result is uncertain.`,
@@ -331,7 +345,7 @@ function ReportEditor({ record, cities, diseases }) {
   );
 }
 
-function DoctorReporting({ cities, diseases }) {
+function DoctorReporting({ cities, diseases, onSaved }) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -426,6 +440,7 @@ function DoctorReporting({ cities, diseases }) {
           record={selected}
           cities={cities}
           diseases={diseases}
+          onSaved={onSaved}
         />
       )}
     </section>
@@ -440,25 +455,34 @@ export default function DiseaseMapPage() {
   const [city, setCity] = useState('all');
   const [disease, setDisease] = useState('all');
   const [data, setData] = useState(null);
-  const [error, setError] = useState('');
+  const [failure, setFailure] = useState(null);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-
-    apiRequest(`/disease-map?month=${encodeURIComponent(month)}`, {
-      signal: controller.signal,
-    })
-      .then((result) => {
+    let loading = false;
+    async function load() {
+      if (loading) return;
+      loading = true;
+      try {
+        const result = await apiRequest(`/disease-map?month=${encodeURIComponent(month)}&history=12`, {
+          signal: controller.signal,
+        });
         if (controller.signal.aborted) return;
         setData({ ...result, refresh });
-        setError('');
-      })
-      .catch((failure) => {
-        if (!controller.signal.aborted) setError(failure.message);
-      });
-
-    return () => controller.abort();
+        setFailure(null);
+      } catch (error) {
+        if (!controller.signal.aborted) setFailure({ month, refresh, message: error.message });
+      } finally {
+        loading = false;
+      }
+    }
+    void load();
+    const timer = setInterval(() => { if (!document.hidden) void load(); }, 60000);
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
   }, [month, refresh]);
 
   const rows = useMemo(() => (
@@ -469,9 +493,10 @@ export default function DiseaseMapPage() {
   ), [data, city, disease]);
 
   const ready = data?.month === month && data?.refresh === refresh;
-  const total = rows.reduce((sum, row) => sum + row.count, 0);
-  const cityCount = new Set(rows.map((row) => row.city)).size;
-  const diseaseCount = new Set(rows.map((row) => row.disease)).size;
+  const error = failure?.month === month && failure.refresh === refresh ? failure.message : '';
+  const charts = useMemo(() => publishedChartData(data?.history ?? [], data?.diseases ?? [], city, disease), [data, city, disease]);
+  const location = data?.cities.find((item) => item.code === city)?.name ?? 'All supported cities';
+  const refreshMap = () => setRefresh((value) => value + 1);
 
   return (
     <main className="dm-page" id="main-content" tabIndex={-1}>
@@ -500,7 +525,7 @@ export default function DiseaseMapPage() {
           <button
             type="button"
             className="dm-secondary"
-            onClick={() => setRefresh((value) => value + 1)}
+            onClick={refreshMap}
           >
             Refresh map
           </button>
@@ -548,20 +573,7 @@ export default function DiseaseMapPage() {
 
         {ready && (
           <>
-            <div className="dm-stats">
-              <article>
-                <span>Published patient-disease counts</span>
-                <strong>{total.toLocaleString()}</strong>
-              </article>
-              <article>
-                <span>Cities represented</span>
-                <strong>{cityCount}</strong>
-              </article>
-              <article>
-                <span>Disease categories represented</span>
-                <strong>{diseaseCount}</strong>
-              </article>
-            </div>
+            <DiseaseChartSummary model={charts} />
 
             <div className="dm-legend" aria-label="Disease colour legend">
               {data.diseases.map((item) => (
@@ -591,39 +603,25 @@ export default function DiseaseMapPage() {
               Colour = disease · Marker size = published count ·
               Pie segments = disease proportions · Click a marker for details.
             </p>
+            {(rows.some((row) => row.synthetic) || data.history?.some((period) =>
+              period.rows.some((row) => row.synthetic && (city === 'all' || row.city === city) &&
+                (disease === 'all' || row.disease === disease)))) &&
+              <p className="dm-map-caption">Includes training records.</p>}
 
-            {!rows.length && (
-              <div className="dm-empty" role="status">
-                <h3>No publishable groups for these filters</h3>
-                <p>
-                  A real-data city/disease group appears after at least {data.minimumCount}
-                  {' '}different patients are reported in the selected month.
-                  Hidden groups are not included in totals.
-                </p>
-              </div>
-            )}
-
-            {city !== 'all' && rows.length > 0 && <section className="consult-card my-3" aria-label="Selected city monthly trend">
-              <h3 className="h5">{data.cities.find((item) => item.code === city)?.name} · Monthly comparison</h3>
-              {rows.map((row) => <div key={row.disease} className="mb-3">
-                <strong>{data.diseases.find((item) => item.code === row.disease)?.name}</strong>
-                {[{ month, count: row.count }, { month: data.previousMonth, count: row.previousCount }].filter((entry) => entry.count !== null).map((entry) =>
-                  <div key={entry.month}><span>{entry.month} · {entry.count}</span>{' '}
-                    <meter aria-label={entry.month + ' reported patients'} min={0} max={Math.max(row.count, row.previousCount ?? 0, 1)} value={entry.count} />
-                  </div>)}
-              </div>)}
-            </section>}
+            <Suspense fallback={<p role="status">Loading disease charts…</p>}>
+              <DiseaseCharts model={charts} month={month} previousMonth={data.previousMonth}
+                location={location} onDisease={(code) => setDisease((value) => value === code ? 'all' : code)} />
+            </Suspense>
             <div className="dm-table-wrap">
               <table>
-                <caption>VHP-reported patients — {month}</caption>
+                <caption>
+                  VHP-reported patients — {month}
+                </caption>
                 <thead>
                   <tr>
                     <th scope="col">City</th>
                     <th scope="col">Disease</th>
                     <th scope="col">Reported patients</th>
-                    <th scope="col">Previous month</th>
-                    <th scope="col">Monthly change</th>
-                    <th scope="col">Data source</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -647,9 +645,6 @@ export default function DiseaseMapPage() {
                           {category?.name}
                         </td>
                         <td>{row.count}</td>
-                        <td>{row.previousCount ?? 'Hidden or unavailable'}</td>
-                        <td>{row.changeCount == null ? 'Not enough published data' : row.changeCount === 0 ? 'Unchanged' : `${row.changeCount > 0 ? '+' : ''}${row.changeCount} reported patients`}</td>
-                        <td>{row.synthetic ? 'Includes demonstration data' : 'Platform doctor reports'}</td>
                       </tr>
                     );
                   })}
@@ -657,19 +652,12 @@ export default function DiseaseMapPage() {
               </table>
             </div>
 
-            <p className="dm-note">
-              Comparison uses {data.previousMonth}. Monthly changes use available published counts from both months. Demonstration groups are labelled. These counts describe platform reports.
-              Counts reflect reports recorded in this platform, not population
-              prevalence or official outbreak statistics. The same person may
-              appear in different disease groups. City centres are approximate;
-              markers do not show homes or disease spread boundaries.
-            </p>
           </>
         )}
       </section>
 
       {data && !isAdmin && user?.roles?.includes('doctor') && (
-        <DoctorReporting cities={data.cities} diseases={data.diseases} />
+        <DoctorReporting cities={data.cities} diseases={data.diseases} onSaved={refreshMap} />
       )}
     </main>
   );

@@ -8,20 +8,36 @@ const columns = `id AS "_id", patient, patient_name AS "patientName", contact_ph
 
 async function sql(text, params) {
   const result = await queryPostgres(text, params);
-  if (!result) throw new AppError('PostgreSQL dispatch simulation storage is unavailable.', 503);
+  if (!result) throw new AppError('Dispatch request storage is unavailable.', 503);
   return result.rows;
 }
 
-export async function listEmergencyRequests({ patient, status, page, limit }) {
+const newStatuses = ['requested'];
+const progressStatuses = ['dispatched', 'arrived'];
+const closedStatuses = ['completed', 'cancelled', 'rejected'];
+const groups = { new: newStatuses, progress: progressStatuses, closed: closedStatuses, active: [...newStatuses, ...progressStatuses] };
+
+export async function listEmergencyRequests({ patient, status, page, limit, oversight, group, search, city, from, to }) {
   const offset = (page - 1) * limit;
-  const filter = 'WHERE ($1::text IS NULL OR patient = $1) AND ($2::text IS NULL OR status = $2)';
-  const params = [patient ? String(patient) : null, status ?? null];
-  const [records, [{ total }]] = await Promise.all([
+  const filter = `WHERE ($1::text IS NULL OR patient = $1) AND ($2::text IS NULL OR status = $2)
+    AND ($3::text[] IS NULL OR status = ANY($3))
+    AND ($4::text IS NULL OR strpos(lower(patient_name), lower($4)) > 0 OR strpos(id, lower($4)) > 0)
+    AND ($5::text IS NULL OR strpos(lower(city), lower($5)) > 0)
+    AND ($6::date IS NULL OR (created_at AT TIME ZONE 'Asia/Karachi')::date >= $6)
+    AND ($7::date IS NULL OR (created_at AT TIME ZONE 'Asia/Karachi')::date <= $7)`;
+  const params = [patient ? String(patient) : null, status ?? null, groups[group] ?? null, search || null, city || null, from ?? null, to ?? null];
+  const [records, [{ total }], [counts]] = await Promise.all([
     sql(`SELECT ${columns} FROM vph.emergency_requests ${filter}
-      ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4`, [...params, limit, offset]),
+      ORDER BY CASE WHEN $10::boolean AND status = 'requested' THEN 0 ELSE 1 END,
+        created_at DESC, id DESC LIMIT $8 OFFSET $9`, [...params, limit, offset, Boolean(oversight)]),
     sql(`SELECT count(*)::int AS total FROM vph.emergency_requests ${filter}`, params),
+    oversight ? sql(`SELECT
+      count(*) FILTER (WHERE status = ANY($1::text[]))::int AS new,
+      count(*) FILTER (WHERE status = ANY($2::text[]))::int AS progress,
+      count(*) FILTER (WHERE status = ANY($3::text[]))::int AS closed
+      FROM vph.emergency_requests`, [newStatuses, progressStatuses, closedStatuses]) : [],
   ]);
-  return { records, total };
+  return { records, total, counts };
 }
 
 export async function createEmergencyRequest(input, user) {

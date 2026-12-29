@@ -23,6 +23,8 @@ const statuses = [
   'rejected',
 ];
 
+const dateFilter = z.string().date();
+
 function parse(schema, input) {
   const result = schema.safeParse(input);
 
@@ -61,6 +63,11 @@ router.get('/', async (req, res) => {
       scope: z.enum(['patient', 'admin']).default('patient'),
       status: z.enum(['all', ...statuses]).default('all'),
       page: z.string().regex(/^[1-9]\d*$/).default('1'),
+      group: z.enum(['active', 'new', 'progress', 'closed']).optional(),
+      search: z.string().trim().max(100).optional(),
+      city: z.string().trim().max(100).optional(),
+      from: dateFilter.optional(),
+      to: dateFilter.optional(),
     }).strict(),
     req.query,
   );
@@ -77,10 +84,19 @@ router.get('/', async (req, res) => {
   if (!Number.isSafeInteger(page) || page > 100000) {
     throw new AppError('Invalid page.', 400);
   }
+  if (query.from && query.to && query.from > query.to) {
+    throw new AppError('From date must be on or before To date.', 400);
+  }
 
   const limit = 12;
-  const { records, total } = await listEmergencyRequests({
+  const { records, total, counts } = await listEmergencyRequests({
     patient: query.scope === 'patient' ? req.user._id : undefined,
+    oversight: query.scope === 'admin',
+    group: query.group,
+    search: query.search,
+    city: query.city,
+    from: query.from,
+    to: query.to,
     status: query.status === 'all' ? undefined : query.status,
     page,
     limit,
@@ -90,6 +106,7 @@ router.get('/', async (req, res) => {
     success: true,
     data: {
       records: records.map(publicRecord),
+      ...(counts && { counts }),
       pagination: {
         page,
         total,
@@ -219,7 +236,7 @@ router.post(
 
       if (input.action === 'dispatch') {
         if (!input.unitReference) {
-          throw new AppError('Enter a simulated unit reference.', 400);
+          throw new AppError('Enter a unit reference.', 400);
         }
 
         changes.unitReference = input.unitReference;
@@ -239,7 +256,7 @@ router.post(
     } catch (error) {
       if (error.code === 11000 || (error.code === '23505' && error.constraint === 'emergency_busy_unit')) {
         throw new AppError(
-          'That unit already has an active simulated dispatch. Choose another unit.',
+          'That unit already has an active dispatch request. Choose another unit.',
           409,
           'SIMULATION_UNIT_BUSY',
         );

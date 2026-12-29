@@ -1,8 +1,10 @@
+import '../../styles/patient-workspace.css';
 import { useEffect, useState } from 'react';
 
 import { getSpecialties } from '../../api/doctorApi.js';
 import { findDoctors } from '../../api/appointmentApi.js';
 import { formatAppointmentTime, formatConsultationFee, formatSpecialty } from '../../utils/appointmentFormatters.js';
+import { displayDoctorQualification } from '../../utils/doctorProfileDisplay.js';
 import DoctorBookingPanel from '../../components/appointments/DoctorBookingPanel.jsx';
 
 import '../../styles/consultations.css';
@@ -108,7 +110,7 @@ function DoctorResults({ query, onPage }) {
               {formatSpecialty(doctor.specialty)}
             </p>
             <h2 className="h5">{doctor.professionalName}</h2>
-            {doctor.qualification && <p>{doctor.qualification}</p>}
+            {doctor.qualification && <p>{displayDoctorQualification(doctor.qualification)}</p>}
             <p><strong>Next available:</strong> {doctor.nextSlot ? `${formatAppointmentTime(doctor.nextSlot.startsAt)} · ${formatConsultationFee(doctor.nextSlot.feePkr)}` : 'No slots available'}</p>
             <p className="text-secondary">
               {doctor.experienceYears} years of experience
@@ -154,6 +156,7 @@ function DoctorResults({ query, onPage }) {
 
 export default function FindDoctorPage() {
   const [city, setCity] = useState('');
+  const [name, setName] = useState('');
   const [query, setQuery] = useState({
     specialty: '',
     city: '',
@@ -184,14 +187,14 @@ export default function FindDoctorPage() {
 
   function search(event) {
     event.preventDefault();
-    setQuery((previous) => ({ ...previous, city: city.trim(), page: 1 }));
+    setQuery((previous) => ({ ...previous, city: city.trim(), name: name.trim(), page: 1 }));
     setRevision((value) => value + 1);
   }
 
   return (
     <main
       id="main-content"
-      className="account-page"
+      className="account-page patient-workspace patient-doctor-discovery"
       tabIndex={-1}
       aria-labelledby="find-doctor-title"
     >
@@ -209,7 +212,12 @@ export default function FindDoctorPage() {
 
         <form onSubmit={search} className="consult-card mb-4">
           <div className="row g-3 align-items-end">
-            <div className="col-md-5">
+            <div className="col-md-3">
+              <label className="form-label w-100">Doctor name
+                <input className="form-control mt-2" type="search" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
+              </label>
+            </div>
+            <div className="col-md-3">
               <label htmlFor="doctor-specialty" className="form-label">
                 Specialty
               </label>
@@ -219,7 +227,7 @@ export default function FindDoctorPage() {
                 value={query.specialty}
                 onChange={(event) => {
                   const specialty = event.target.value;
-                  setQuery({ specialty, city: city.trim(), page: 1 });
+                  setQuery({ specialty, city: city.trim(), name: name.trim(), page: 1 });
                   setRevision((value) => value + 1);
                 }}
               >
@@ -232,7 +240,7 @@ export default function FindDoctorPage() {
               </select>
             </div>
 
-            <div className="col-md-4">
+            <div className="col-md-3">
               <label htmlFor="doctor-city" className="form-label">
                 City
               </label>

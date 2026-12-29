@@ -83,7 +83,6 @@ function PaymentDetails({ serviceId, homeVisit, returned, cancelled }) {
               <button type="button" className="vh-button vh-button--outline" disabled={busy}
                 onClick={() => submit('reconcile')}>Check payment status</button>
             )}
-            {!homeVisit && current.bookingStatus === 'confirmed' && <Link to={'/insurance?bookingId=' + serviceId} className="vh-button vh-button--outline">Request VHP insurance review</Link>}
           </div>
           {!homeVisit && ['paid', 'reversed'].includes(current.payment?.status) && <PatientPaidActions path={path} />}
         </>

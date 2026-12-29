@@ -3,14 +3,50 @@ import { test } from 'node:test';
 import express from 'express';
 import session from 'express-session';
 import { trustedProxy } from '../src/config/http.js';
+import { allowedClientOrigins, isAllowedClientOrigin } from '../src/config/clientOrigins.js';
+import { getSessionCookieOptions, SESSION_COOKIE_NAME } from '../src/config/session.js';
 import { visitExpired } from '../src/services/homeVisitLifecycleService.js';
 import { addCareReservations } from '../src/services/careScheduleStore.js';
 import { comparePublishedRows, previousMonth } from '../src/services/diseaseMapService.js';
+import { publishedChartData } from '../../client/src/pages/disease-map/publishedChartData.js';
 import { specialtyOptions } from '../src/services/symptomDoctorService.js';
 import { retryAt } from '../src/services/zoomCleanupService.js';
 import { validateDemoDatabase } from './postgres-demo-target.js';
 const now = new Date('2030-02-01T12:00:00Z');
 const past = new Date('2030-02-01T11:00:00Z'), future = new Date('2030-02-01T13:00:00Z');
+test('Heatmap charts preserve gaps, city boundaries and comparable published cohorts', () => {
+  const diseases = [{ code: 'dengue', name: 'Dengue' }, { code: 'malaria', name: 'Malaria' }];
+  const history = [
+    { month: '2026-09', rows: [{ city: 'lahore', disease: 'dengue', count: 8 }] },
+    { month: '2026-10', rows: [] },
+    { month: '2026-11', rows: [{ city: 'lahore', disease: 'dengue', count: 4 }, { city: 'karachi', disease: 'dengue', count: 9 }] },
+    { month: '2026-12', rows: [{ city: 'lahore', disease: 'dengue', count: 7 }, { city: 'lahore', disease: 'malaria', count: 6 }] },
+  ];
+  const city = publishedChartData(history, diseases, 'lahore', 'all');
+  assert.equal(city.total, 13);
+  assert.equal(city.change, null);
+  assert.equal(city.comparison[1].previous, null);
+  assert.equal(city.trend[1].dengue, null);
+  assert.equal(city.leaders[0].name, 'Dengue');
+  const selected = publishedChartData(history, diseases, 'lahore', 'dengue');
+  assert.equal(selected.change, 3);
+  assert.equal(selected.distribution.length, 1);
+  const all = publishedChartData(history, diseases, 'all', 'dengue');
+  assert.equal(all.comparison[0].previous, 13);
+  assert.equal(all.change, null);
+  const empty = publishedChartData(history, diseases, 'islamabad', 'all');
+  assert.equal(empty.total, null);
+  assert.deepEqual(empty.trend, []);
+});
+test('Development origins are exact and production remains single-origin with host-only secure cookies', () => {
+  const expected = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://vhp.localhost:5173'];
+  assert.deepEqual(allowedClientOrigins({ nodeEnv: 'development' }), expected);
+  for (const origin of expected) assert.equal(isAllowedClientOrigin(origin, { nodeEnv: 'development' }), true);
+  assert.equal(isAllowedClientOrigin('http://attacker.localhost:5173', { nodeEnv: 'development' }), false);
+  assert.deepEqual(allowedClientOrigins({ nodeEnv: 'production', configuredOrigin: 'https://vph.example' }), ['https://vph.example']);
+  assert.equal(SESSION_COOKIE_NAME, 'vh.sid');
+  assert.deepEqual(getSessionCookieOptions(), { httpOnly: true, secure: false, sameSite: 'lax', path: '/' });
+});
 test('Home visits expire only once all relevant unstarted times have passed', () => {
   assert.equal(visitExpired({ status: 'requested', preferredTimes: [{ endsAt: past }, { endsAt: future }] }, now), false);
   assert.equal(visitExpired({ status: 'requested', preferredTimes: [{ endsAt: past }] }, now), true);

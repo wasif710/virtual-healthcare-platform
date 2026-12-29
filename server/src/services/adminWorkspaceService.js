@@ -16,12 +16,13 @@ function requireAdmin(user) {
 function publicUser(user, approved = false) {
   return { id: user._id.toString(), fullName: user.fullName, email: user.email,
     accountStatus: ['active', 'suspended'].includes(user.accountStatus) ? user.accountStatus : 'unclassified',
-    administrator: user.roles?.includes('admin') || false, approvedDoctor: approved,
+    administrator: user.roles?.includes('admin') || false, doctor: user.roles?.includes('doctor') || false, approvedDoctor: approved,
+    ...(user.seededTestAccount && { seededTestAccount: true }),
     accessVersion: user.accessVersion || 0, createdAt: user.createdAt, lastLoginAt: user.lastLoginAt };
 }
-export async function listManagedUsers(user, { status, search, page }) {
+export async function listManagedUsers(user, { status, search, page, role, sort }) {
   requireAdmin(user);
-  const { records, total } = await listAccounts({ status, search, page });
+  const { records, total } = await listAccounts({ status, search, page, role, sort });
   const approved = await doctorIdentities(records.map((record) => record._id), { byUser: true, approved: true });
   return { records: records.map((record) => publicUser(record, approved.has(record._id.toString()))), pagination: { total, page, totalPages: Math.max(1, Math.ceil(total / 12)) } };
 }
@@ -47,7 +48,7 @@ export async function getSystemReport(user) {
   ]);
   return { generatedAt: new Date(), accounts, applications, ...home, emergency, articles, consultations, auditUnconfirmed };
 }
-export async function listAudit(user, { outcome, page }) {
+export async function listAudit(user, { outcome, page, action, date }) {
   requireAdmin(user);
-  return readAuditPage({ outcome, page });
+  return readAuditPage({ outcome, page, action, date });
 }

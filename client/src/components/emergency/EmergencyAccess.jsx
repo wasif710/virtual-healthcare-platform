@@ -6,7 +6,7 @@ export default function EmergencyAccess() {
     <aside className="emergency-help-card" aria-labelledby="emergency-call-title">
       <span className="emergency-icon emergency-icon--rose"><PhoneCall size={23} aria-hidden="true" /></span>
       <h2 id="emergency-call-title">Immediate help</h2>
-      <p>If you need an ambulance now, call emergency services. The VHP demo records simulated requests only.</p>
+      <p>If you need an ambulance now, call emergency services. Submitting a request here does not contact an ambulance.</p>
       <a className="emergency-call" href="tel:1122"><PhoneCall size={17} aria-hidden="true" />Call Rescue 1122</a>
       <p className="small mt-2">Listed for Punjab, Khyber Pakhtunkhwa and Sindh. Elsewhere, use your local emergency number.</p>
       <details>

@@ -1,3 +1,5 @@
+import '../../styles/patient-workspace.css';
+import { todayRange } from '../../utils/localDate.js';
 import { VisitDocuments } from '../../components/health/VisitTimeline.jsx';
 import WorkspaceHeader from '../../components/doctor/WorkspaceHeader.jsx';
 import ConsultationChat from '../../components/appointments/ConsultationChat.jsx';
@@ -1031,7 +1033,7 @@ export default function ConsultationsPage({ perspective = 'patient' }) {
   );
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
-  const [dates, setDates] = useState({ from: '', through: '' });
+  const [dates, setDates] = useState(() => perspective === 'doctor' ? { from: '', through: '' } : todayRange());
   const [params, setParams] = useSearchParams();
   const slotId = params.get('slotId');
   const bookingId = params.get('bookingId');
@@ -1048,12 +1050,12 @@ export default function ConsultationsPage({ perspective = 'patient' }) {
   return (
     <main
       id="main-content"
-      className={`account-page${isDoctor ? ' doctor-workspace' : ''}`}
+      className={`account-page${isDoctor ? ' doctor-workspace' : ' patient-workspace'}`}
       tabIndex={-1}
       aria-labelledby="consultations-title"
     >
       <div className="vh-container">
-        {isDoctor ? <WorkspaceHeader id="consultations-title" title={title} description="Review your patient queue, open shared case details and record a clear clinical summary. Consultations already started remain available after the start cutoff." icon={Stethoscope} /> : (
+        {isDoctor ? <WorkspaceHeader id="consultations-title" title={title} description="Open assigned consultations, review shared cases and record outcomes." icon={Stethoscope} /> : (
         <header className="account-page__header">
           <div>
             <p className="account-page__eyebrow">
@@ -1105,7 +1107,10 @@ export default function ConsultationsPage({ perspective = 'patient' }) {
                   ))}
                 </select>
               </div>
-              <HistoryDateFilters {...dates} onApply={(range) => { setDates(range); setPage(1); }} />
+              <HistoryDateFilters {...dates} resetRange={isDoctor ? undefined : todayRange} onApply={(range) => {
+                setDates(range);
+                setPage(1);
+              }} />
 
               <button
                 type="button"

@@ -32,7 +32,6 @@ router.use(requireAuth);
 router.use(csrfProtection);
 
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
-
 const reportSchema = z.object({
   version: z.number().int().min(0),
   disease: z.enum(DISEASES.map((item) => item.code)),
@@ -96,7 +95,9 @@ router.get('/', async (req, res) => {
   }
 
   if (parsed.data < '2000-01' || parsed.data > pakistanMonth()) throw new AppError('Choose a reporting month from 2000 through the current month.', 400);
-  const { rows, previousMonth } = await getDiseaseMap(parsed.data);
+  const { rows, previousMonth, history } = await getDiseaseMap(parsed.data, {
+    includeHistory: req.query.history === '12',
+  });
 
   return success(res, {
     month: parsed.data,
@@ -105,6 +106,7 @@ router.get('/', async (req, res) => {
     diseases: DISEASES,
     minimumCount: MINIMUM_PUBLIC_COUNT,
     rows,
+    ...(history && { history }),
   });
 });
 

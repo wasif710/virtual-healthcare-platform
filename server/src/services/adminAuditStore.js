@@ -27,16 +27,19 @@ export async function countUnconfirmedAudits() {
   return total;
 }
 
-export async function readAuditPage({ outcome, page }) {
+export async function readAuditPage({ outcome, page, action, date }) {
   const limit = 20;
   const offset = (page - 1) * limit;
   const status = outcome === 'all' ? null : outcome;
+  const filter = `WHERE ($1::text IS NULL OR outcome = $1) AND ($2::text IS NULL OR action = $2)
+    AND ($3::date IS NULL OR (created_at AT TIME ZONE 'Asia/Karachi')::date = $3)`;
+  const params = [status, action ?? null, date ?? null];
   const [records, [{ total }]] = await Promise.all([
       sql(`SELECT id, actor_name AS "actorName", action, target, method, outcome,
            response_status AS "responseStatus", created_at AS "createdAt", finished_at AS "finishedAt"
-           FROM vph.admin_audits WHERE ($1::text IS NULL OR outcome = $1)
-           ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`, [status, limit, offset]),
-      sql('SELECT count(*)::int AS total FROM vph.admin_audits WHERE ($1::text IS NULL OR outcome = $1)', [status]),
+           FROM vph.admin_audits ${filter}
+           ORDER BY created_at DESC, id DESC LIMIT $4 OFFSET $5`, [...params, limit, offset]),
+      sql(`SELECT count(*)::int AS total FROM vph.admin_audits ${filter}`, params),
     ]);
   return { records, pagination: { total, page, totalPages: Math.max(1, Math.ceil(total / limit)) } };
 }

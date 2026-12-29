@@ -40,20 +40,23 @@ await test('Management services deny ordinary users', async () => {
 });
 await test('User list exposes only account management data, resolves approved profiles and escapes literal search', async () => {
   const row = { _id: String(regular._id), fullName: 'Demo User', email: 'demo@example.test',
-    accountStatus: 'active', roles: ['user'], sessionVersion: 99, createdAt: new Date(), lastLoginAt: null };
+    accountStatus: 'active', roles: ['user'], sessionVersion: 99, createdAt: new Date(), lastLoginAt: null,
+    seededTestAccount: true };
   const restore = await mockPostgres((sql, values) => {
-    if (sql.includes('doctor_profiles')) {
+    if (sql.includes('SELECT user_id AS key')) {
       assert.deepEqual(values, [[String(regular._id)], true]);
       return { rows: [{ key: String(regular._id) }] };
     }
-    assert.deepEqual(values, ['all', 'a.*', 0]);
+    assert.deepEqual(values, ['all', 'a.*', 0, 'doctor']);
+    assert.match(sql, /"lastLoginAt" DESC NULLS LAST/);
     assert.match(sql, /strpos/);
     assert.doesNotMatch(sql, /password_hash|access_history/);
     return { rows: [{ records: [row], total: 1 }] };
   });
   try {
-    const result = await listManagedUsers(admin, { status: 'all', search: 'a.*', page: 1 });
+    const result = await listManagedUsers(admin, { status: 'all', search: 'a.*', page: 1, role: 'doctor', sort: 'last-sign-in' });
     assert.equal(result.records[0].approvedDoctor, true);
+    assert.equal(result.records[0].seededTestAccount, true);
     for (const field of ['passwordHash', 'sessionVersion', 'accessHistory']) assert.equal(field in result.records[0], false);
   } finally { await restore(); }
 });

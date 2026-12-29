@@ -57,7 +57,6 @@ const ClinicalDocumentsPage = lazy(() => import('./pages/care/ClinicalDocumentsP
 const AppointmentPaymentPage = lazy(() => import('./pages/billing/AppointmentPaymentPage.jsx'));
 const PaymentHistoryPage = lazy(() => import('./pages/billing/PaymentHistoryPage.jsx'));
 const EmergencyHelpPage = lazy(() => import('./pages/emergency/EmergencyHelpPage.jsx'));
-const InsurancePage = lazy(() => import('./pages/billing/InsurancePage.jsx'));
 const AdminPaymentReviewsPage = lazy(() => import('./pages/billing/AdminPaymentReviewsPage.jsx'));
 const AdminPharmacyPage = lazy(() => import('./pages/admin/AdminPharmacyPage.jsx'));
 
@@ -90,6 +89,7 @@ const ConsultationsPage = lazy(
 
 const FollowUpPage = lazy(() => import('./pages/follow-up/FollowUpPage.jsx'));
 
+const HomeVisitOversightPage = lazy(() => import('./pages/admin/HomeVisitOversightPage.jsx'));
 const CarePage = lazy(
   () => import('./pages/care/CarePage.jsx'),
 );
@@ -309,7 +309,6 @@ export default function App() {
           <Route path="/laboratory" element={screen(<ClinicalDocumentsPage key="patient-laboratory" kind="lab" />)} />
           <Route path="/payments" element={screen(<AppointmentPaymentPage />)} />
           <Route path="/payment-history" element={screen(<PaymentHistoryPage />)} />
-          <Route path="/insurance" element={screen(<InsurancePage key="patient-insurance" />)} />
 
           <Route
             path="/consultations"
@@ -416,7 +415,6 @@ export default function App() {
             <Route path="/admin/users" element={screen(<AdminUsersPage />)} />
             <Route path="/admin/audit" element={screen(<AdminAuditPage />)} />
             <Route path="/admin/reports" element={screen(<AdminReportsPage />)} />
-            <Route path="/admin/insurance" element={screen(<InsurancePage key="admin-insurance" admin />)} />
             <Route path="/admin/payment-reviews" element={screen(<AdminPaymentReviewsPage />)} />
             <Route path="/admin/pharmacy-requests" element={screen(<AdminPharmacyPage />)} />
             <Route path="/admin/heatmap" element={screen(<DiseaseMapPage />)} />
@@ -432,12 +430,7 @@ export default function App() {
 
             <Route
               path="/admin/home-visits"
-              element={screen(
-                <CarePage
-                  key="admin-visits"
-                  scope="admin"
-                />,
-              )}
+              element={screen(<HomeVisitOversightPage />)}
             />
 
             <Route

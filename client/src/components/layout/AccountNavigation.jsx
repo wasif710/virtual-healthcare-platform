@@ -250,7 +250,6 @@ export default function AccountNavigation() {
               <SidebarLink to="/prescriptions" icon={FileText} onNavigate={closeMenu}>My Prescriptions</SidebarLink>
               <SidebarLink to="/laboratory" icon={ClipboardList} onNavigate={closeMenu}>My Lab Orders</SidebarLink>
               <SidebarLink to="/payment-history" icon={ClipboardList} onNavigate={closeMenu}>Payment History</SidebarLink>
-              <SidebarLink to="/insurance" icon={ShieldCheck} onNavigate={closeMenu}>Insurance Requests</SidebarLink>
 
               <SidebarLink
                 to="/home-visits"
@@ -265,7 +264,7 @@ export default function AccountNavigation() {
                 icon={Ambulance}
                 onNavigate={closeMenu}
               >
-                Emergency simulation
+                Emergency Assistance
               </SidebarLink>
 
               <SidebarLink
@@ -332,7 +331,7 @@ export default function AccountNavigation() {
                   icon={Ambulance}
                   onNavigate={closeMenu}
                 >
-                  Dispatch simulation
+                  Dispatch Requests
                 </SidebarLink>
 
                 <SidebarLink
@@ -345,7 +344,6 @@ export default function AccountNavigation() {
                 <SidebarLink to="/admin/heatmap" icon={Map} onNavigate={closeMenu}>Aggregated Heatmap</SidebarLink>
                 <SidebarLink to="/admin/audit" icon={ScrollText} onNavigate={closeMenu}>Audit Log</SidebarLink>
                 <SidebarLink to="/admin/reports" icon={BarChart3} onNavigate={closeMenu}>System Reports</SidebarLink>
-                <SidebarLink to="/admin/insurance" icon={ShieldCheck} onNavigate={closeMenu}>Insurance Review</SidebarLink>
                 <SidebarLink to="/admin/payment-reviews" icon={ShieldCheck} onNavigate={closeMenu}>Payment Reviews</SidebarLink>
                 <SidebarLink to="/admin/pharmacy-requests" icon={ClipboardList} onNavigate={closeMenu}>Pharmacy Requests</SidebarLink>
                 <SidebarLink to="/admin/account" icon={UserRound} onNavigate={closeMenu}>Administrator Account</SidebarLink>

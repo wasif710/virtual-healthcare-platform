@@ -7,7 +7,7 @@ This patch adds the core PostgreSQL schema and a local development import for th
 ## Set up the development database
 
 1. In pgAdmin, connect to PostgreSQL 17. Right-click **Databases** and select **Create → Database**. Name it `vph_dev`.
-2. Open a Query Tool connected to **vph_dev**, open `001-core.sql`, and execute the whole file once. It creates the `vph` schema in one transaction. Run it using your local database administrator account, which can install `btree_gist`.
+2. Open a Query Tool connected to **vph_dev** and run the [fresh-install migration sequence](#fresh-install-migration-sequence). Use a database role that can install `btree_gist` for the core schema.
 3. Check the database and schema with the following query. Expect `vph_dev` and `vph.users`.
 
 ```sql
@@ -64,7 +64,31 @@ Before reloading an older local backend, run `node postgresql/check-care-parity.
 
 ## PostgreSQL-only startup and recovery
 
-For a fresh PostgreSQL database, apply `001-core.sql`, `003-operational.sql`, `004-consultation-reports.sql`, `005-clinical-documents.sql`, `006-billing.sql`, `007-advance-booking.sql`, `008-account-security.sql`, `009-consultation-chat.sql`, `010-home-visit-matching.sql`, `011-pharmacy-fulfillment.sql`, `012-lab-collection-reports.sql`, and `013-home-visit-billing.sql` in order. For an existing database, apply only the pending migrations in this order. Configure `DATABASE_URL`, `SESSION_SECRET` and the existing frontend origin. Start the API with `npm start` from `server`. Confirm that `GET /api/health` and `GET /api/health/postgres` return HTTP 200. `MONGODB_URI` is used only by legacy import tools.
+Configure `DATABASE_URL`, `SESSION_SECRET` and the frontend origin. Start the API with `npm start` from `server`. Confirm that `GET /api/health` and `GET /api/health/postgres` return HTTP 200.
+
+### Fresh-install migration sequence
+
+Apply these files in order to an empty PostgreSQL database. For an existing database, back it up and apply only the pending entries.
+
+1. `001-core.sql`
+2. `003-operational.sql`
+3. `004-consultation-reports.sql`
+4. `005-clinical-documents.sql`
+5. `006-billing.sql`
+6. `007-advance-booking.sql`
+7. `008-account-security.sql`
+8. `009-consultation-chat.sql`
+9. `010-home-visit-matching.sql`
+10. `011-pharmacy-fulfillment.sql`
+11. `012-lab-collection-reports.sql`
+12. `013-home-visit-billing.sql`
+13. `016-wellness-edition-dates.sql`
+
+Migration `016` adds the optional Wellness edition date used for article display and ordering. Publication and review timestamps remain separate.
+
+### Conditional recovery scripts
+
+`002-refresh-schema.sql` is for historical recovery. Use `015-remove-external-disease-surveillance.sql` only for an installation that applied the withdrawn `014` migration, after verifying a PostgreSQL backup and confirming the external surveillance table can be dropped. The fresh-install sequence excludes both recovery scripts.
 
 The existing `vph_dev` already has the operational migration. The dry run of `node postgresql/migrate-operational.mjs` checks counts, source IDs and payloads in a rolled-back transaction. Use it for pre-cutover verification while legacy data and PostgreSQL are quiet. Once PostgreSQL accepts new requests, its records can legitimately diverge from the old snapshot. Preserve both the MongoDB data and `vph_previous`.
 
@@ -73,6 +97,12 @@ If verification fails, pause writes and keep the failed database for diagnosis. 
 Run `npm run test:integration` from `server` to verify the real API startup and HTTP workflows with MongoDB unavailable. The PostgreSQL test connection uses `TEST_DATABASE_URL` when provided and falls back to `DATABASE_URL`. Its role must be able to create an isolated database. The suite creates and removes only its uniquely named PostgreSQL test database.
 
 ## Committee reporting
+
+### Heatmap seed data
+
+Use a separate local database named `vhp_demo_heatmap` (or `vhp_demo_heatmap_<label>`) and apply the [fresh-install migration sequence](#fresh-install-migration-sequence). In the server environment, set `NODE_ENV=development` and set `HEATMAP_DATABASE_URL` to that database. From `server`, run `npm run seed:heatmap` to create the synthetic dataset, or `npm run cleanup:heatmap` to remove only that seed's records. The seed refuses ordinary development databases and production. Use the dedicated database as `DATABASE_URL` for any backend instance serving the demo.
+
+The seed uses January through April 2025, all six heatmap diseases and all supported cities. Test accounts use `heatmap.patient.0001@vhp-heatmap.example.test` through `heatmap.patient.1200@vhp-heatmap.example.test`, and `heatmap.doctor.0001@vhp-heatmap.example.test` through `heatmap.doctor.0012@vhp-heatmap.example.test`. Their disposable development password is `abcd12345`. Each seeded appointment is an in-person historical fixture with a completed consultation and a linked synthetic disease report.
 
 Doctors can open Care Reports for their appointment history, completed consultation counts per patient, and repeat patients. Repeat patients have at least six completed consultations with the same doctor. A completed home visit counts toward a patient's Doctors Seen report as a separate service. Cancelled, scheduled, and no-show consultations remain visible in appointment history. They are excluded from completed counts.
 

@@ -39,7 +39,7 @@ export default function PersonalOverview({ user }) {
   const firstName = user.fullName?.trim().split(/\s+/)[0] || 'there';
   const metrics = [
     { title: 'Active care cases', value: data?.activeCaseCount, to: '/my-health', icon: HeartPulse, caption: 'Open, unresolved concerns' },
-    { title: 'Scheduled consultations', value: data?.upcomingCount, to: '/consultations', icon: CalendarDays, caption: 'Upcoming or in the start window' },
+    { title: 'Upcoming appointments', value: data?.upcomingCount, to: '/appointments', icon: CalendarDays, caption: 'Upcoming or in the start window' },
     { title: 'Pending home visits', value: data?.pendingHomeVisits, to: '/home-visits', icon: House, caption: 'Requests awaiting a time agreement' },
     { title: 'Completed consultations', value: data?.completedConsultations, to: '/consultations', icon: ClipboardList, caption: 'Your saved consultation history' },
   ];
@@ -47,9 +47,9 @@ export default function PersonalOverview({ user }) {
     <div className="personal-dashboard" aria-busy={loading}>
       <section className="pd-welcome" aria-labelledby="pd-welcome-title">
         <div className="pd-welcome__copy">
-          <p className="pd-eyebrow">Your care, connected</p>
+
           <h2 id="pd-welcome-title">Welcome back, {firstName}.</h2>
-          <p>Keep your health concerns, appointments and next steps together.</p>
+          <p>See your next appointment and recent care activity.</p>
           <div className="pd-welcome__actions">
             <Link to="/my-health" className="pd-primary-link">My Health <ArrowRight size={17} aria-hidden="true" /></Link>
             <Link to="/doctors" className="pd-secondary-link">Find a doctor</Link>

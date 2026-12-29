@@ -38,6 +38,37 @@ export async function listVisits(scope, { page, limit }) {
   return { records: rows.map(visit), total: count.total };
 }
 
+export async function listOversightVisits({ search, city, doctor, status, queue, from, to, page, limit }) {
+  const { rows: [result] } = await careQuery(`
+    WITH base AS (
+      SELECT *, (coalesce(scheduled_at, proposed_starts_at, created_at) AT TIME ZONE 'Asia/Karachi')::date AS day,
+        (now() AT TIME ZONE 'Asia/Karachi')::date AS today
+      FROM vph.home_visits
+    ), filtered AS (
+      SELECT * FROM base
+      WHERE ($1='' OR strpos(lower(patient_name),lower($1))>0 OR strpos(lower(doctor_name),lower($1))>0)
+        AND ($2='' OR city=$2) AND ($3='' OR doctor_id=$3) AND ($4='' OR status=$4)
+        AND ($5='' OR ($5='today' AND scheduled_at IS NOT NULL AND day=today AND status IN ('scheduled','in_progress'))
+          OR ($5='upcoming' AND status='scheduled' AND day>today)
+          OR ($5='waiting' AND status IN ('requested','time_proposed','assigned','accepted'))
+          OR ($5='issues' AND admin_escalation->>'status'='open'))
+        AND ($6::date IS NULL OR day >= $6) AND ($7::date IS NULL OR day <= $7)
+    )
+    SELECT (SELECT count(*)::int FROM filtered) AS total,
+      (SELECT coalesce(jsonb_agg(entry ORDER BY "createdAt" DESC, "_id" DESC),'[]') FROM
+        (SELECT ${columns} FROM filtered ORDER BY created_at DESC,id DESC OFFSET $8 LIMIT $9) entry) AS records,
+      (SELECT jsonb_build_object(
+        'today',count(*) FILTER(WHERE scheduled_at IS NOT NULL AND day=today AND status IN ('scheduled','in_progress')),
+        'upcoming',count(*) FILTER(WHERE status='scheduled' AND day>today),
+        'waiting',count(*) FILTER(WHERE status IN ('requested','time_proposed','assigned','accepted')),
+        'issues',count(*) FILTER(WHERE admin_escalation->>'status'='open')) FROM base) AS counts,
+      (SELECT coalesce(jsonb_agg(city ORDER BY city),'[]') FROM (SELECT DISTINCT city FROM base WHERE city<>'') c) AS cities,
+      (SELECT coalesce(jsonb_agg(d ORDER BY name,id),'[]') FROM
+        (SELECT doctor_id AS id,max(doctor_name) AS name FROM base WHERE doctor_id IS NOT NULL GROUP BY doctor_id) d) AS doctors
+  `, [search, city, doctor, status, queue, from ?? null, to ?? null, (page - 1) * limit, limit]);
+  return { ...result, records: result.records.map(visit) };
+}
+
 export async function nearestHomeVisitDoctors(patientId, { city, location, preferredTimes }) {
   const { rows } = await careQuery(`WITH preferred AS (
     SELECT * FROM jsonb_to_recordset($5::jsonb) AS t("startsAt" timestamptz, "endsAt" timestamptz)

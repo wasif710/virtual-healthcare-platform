@@ -5,6 +5,7 @@ import { trustedProxy } from './config/http.js';
 import { checkPostgres } from './config/postgres.js';
 import cors from 'cors';
 import helmet from 'helmet';
+import { allowedClientOrigins } from './config/clientOrigins.js';
 
 import { createSessionMiddleware } from './config/session.js';
 
@@ -22,7 +23,6 @@ import followUpRoutes from './routes/followUpRoutes.js';
 import symptomRoutes from './routes/symptomRoutes.js';
 import prescriptionRoutes from './routes/prescriptionRoutes.js';
 import labRoutes from './routes/labRoutes.js';
-import { patientInsuranceRoutes } from './routes/insuranceRoutes.js';
 import paymentRoutes, { safepayWebhookHandler } from './routes/paymentRoutes.js';
 
 import { AppError } from './utils/AppError.js';
@@ -46,6 +46,7 @@ export default function createApp() {
       'CLIENT_ORIGIN must be a valid HTTP or HTTPS origin.',
     );
   }
+  const clientOrigins = allowedClientOrigins({ configuredOrigin: clientOrigin });
 
   app.disable('x-powered-by');
 
@@ -56,7 +57,9 @@ export default function createApp() {
 
   app.use(
     cors({
-      origin: clientOrigin,
+      origin(origin, callback) {
+        callback(null, Boolean(origin && clientOrigins.includes(origin)));
+      },
       credentials: true,
       methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
       allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
@@ -117,7 +120,6 @@ export default function createApp() {
   app.use('/api/symptoms', symptomRoutes);
   app.use('/api/prescriptions', prescriptionRoutes);
   app.use('/api/lab-orders', labRoutes);
-  app.use('/api/insurance', patientInsuranceRoutes);
   app.use('/api/payments', paymentRoutes);
 
   const clientDirectory = fileURLToPath(new URL('../../client/dist/', import.meta.url));
@@ -127,7 +129,7 @@ export default function createApp() {
     app.use((req, res, next) => {
       if (req.method !== 'GET' || req.path === '/api' || req.path.startsWith('/api/') || !req.accepts('html') || /\.[^/]+$/.test(req.path)) return next();
       res.set('Cache-Control', 'no-store');
-      return res.sendFile(`${clientDirectory}index.html`);
+      return res.sendFile('index.html', { root: clientDirectory });
     });
   }
 

@@ -53,7 +53,7 @@ export function queryPostgres(sql, parameters) {
 export async function verifyOperationalStorage() {
   const tables = ['health_profiles', 'health_cases', 'symptom_assessments', 'follow_up_plans',
     'emergency_requests', 'wellness_articles', 'admin_audits', 'disease_reports',
-    'prescriptions', 'lab_orders', 'insurance_requests', 'appointment_payments', 'payment_events'];
+    'prescriptions', 'lab_orders', 'appointment_payments', 'payment_events'];
   const result = await queryPostgres(`
     SELECT (SELECT bool_and(to_regclass('vph.' || name) IS NOT NULL) FROM unnest($1::text[]) AS tables(name)) AS ready,
       to_regclass('vph.appointment_reschedules') IS NOT NULL

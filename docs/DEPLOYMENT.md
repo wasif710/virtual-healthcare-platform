@@ -55,13 +55,15 @@ Apply `server/postgresql/012-lab-collection-reports.sql` before starting the bac
 
 The PDF validation checks the file type, size and signature markers. The server delivers the file as an attachment. Production handling of real reports still requires a malware-scanning decision. See [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
 
-## Safepay sandbox and VHP insurance review
+## Safepay sandbox
 
 Set the sandbox merchant API key and secret in the backend environment as `SAFEPAY_SANDBOX_API_KEY` and `SAFEPAY_SANDBOX_SECRET_KEY`. Hosted checkout returns to the configured `CLIENT_ORIGIN`. The appointment fee comes from PostgreSQL and is sent in PKR minor units. The API uses Safepay's sandbox hosts for all payment calls.
 
-A patient opens Payment & Insurance from their own appointment. VHP stores one checkout tracker per appointment, verifies the tracker with Safepay when checking status, and records each authenticated webhook event once. To test provider-delivered failures, configure a Safepay Sandbox endpoint for `/api/payments/safepay/webhook` and put the endpoint's shared secret in `SAFEPAY_SANDBOX_WEBHOOK_SECRET`. The endpoint must be reachable by Safepay through an approved test environment. Keep keys in the backend environment. Use only Safepay's official test instruments and isolated appointments. See [Safepay Express Checkout](https://safepay.alihamas.pk/docs/payments/get-started/express-checkout?platform=web) and [webhook signatures](https://safepay.alihamas.pk/docs/developers/webhooks/verify-hmac-signatures).
+A patient opens Payment & appointment options from their own appointment. VHP stores one checkout tracker per appointment, verifies the tracker with Safepay when checking status, and records each authenticated webhook event once. To test provider-delivered failures, configure a Safepay Sandbox endpoint for `/api/payments/safepay/webhook` and put the endpoint's shared secret in `SAFEPAY_SANDBOX_WEBHOOK_SECRET`. The endpoint must be reachable by Safepay through an approved test environment. Keep keys in the backend environment. Use only Safepay's official test instruments and isolated appointments. See [Safepay Express Checkout](https://safepay.alihamas.pk/docs/payments/get-started/express-checkout?platform=web) and [webhook signatures](https://safepay.alihamas.pk/docs/developers/webhooks/verify-hmac-signatures).
 
-Apply `server/postgresql/013-home-visit-billing.sql` before starting the backend. Set `HOME_VISIT_FEE_PKR` to a whole amount in PKR to enable a fee on future requests, or leave the default `0` for free visits. VHP displays the fee before the patient submits the request and stores that amount with the visit. The visit becomes payable when the doctor marks it completed. Home visits use Safepay Sandbox verification and appear alongside appointment payments in the patient's Payment History. The internal VHP insurance review remains linked to appointments.
+Apply `server/postgresql/013-home-visit-billing.sql` before starting the backend. Set `HOME_VISIT_FEE_PKR` to a whole amount in PKR to enable a fee on future requests, or leave the default `0` for free visits. VHP displays the fee before the patient submits the request and stores that amount with the visit. The visit becomes payable when the doctor marks it completed. Home visits use Safepay Sandbox verification and appear alongside appointment payments in the patient's Payment History.
+
+Apply `server/postgresql/016-wellness-edition-dates.sql` before starting the updated Wellness backend.
 
 ### Advance payment and rescheduling
 
@@ -75,7 +77,7 @@ Apply `server/postgresql/007-advance-booking.sql` before starting an older targe
 
 Use whole minutes from 1 to 1440. The booking service allows one active booking or live hold per patient and doctor. Safepay verification confirms a live paid hold. Expired holds release automatically for other patients, and any verified payment for an expired hold goes to Payment Reviews. A paid booking permits one same-doctor reschedule request. Approval moves the original booking and keeps its receipt. Rejection keeps the original appointment. Administrators record dispute and refund review outcomes. Any provider refund is handled separately.
 
-For sandbox acceptance, verify the reporter-confirmed payment after reload. After cancellation, check the browser feedback and keep the payment pending if the reporter still shows `TRACKER_STARTED`. Eligible retries reuse the same tracker. Test provider-delivered failure when the approved HTTPS test endpoint is available. An insurance decision in the app is an internal VHP decision with an administrative audit trail.
+For sandbox acceptance, verify the reporter-confirmed payment after reload. After cancellation, check the browser feedback and keep the payment pending if the reporter still shows `TRACKER_STARTED`. Eligible retries reuse the same tracker. Test provider-delivered failure when the approved HTTPS test endpoint is available.
 
 | Integration | Verification |
 | --- | --- |
@@ -84,7 +86,6 @@ For sandbox acceptance, verify the reporter-confirmed payment after reload. Afte
 | OpenStreetMap | The official tile endpoint returned a PNG for a public sample tile. The heatmap API was tested with fictional aggregates and suppresses small groups. |
 | Google Maps | The public search URL returned HTTP 200 for a sample city. VHP uses an outbound map link. |
 | Browser geolocation | Optional and permission-based. The city search remains available when location is unavailable. |
-| Insurance | Internal VHP workflow verified through the API and review screen. |
 
 ## Before go-live
 

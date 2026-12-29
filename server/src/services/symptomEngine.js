@@ -1,4 +1,3 @@
-import { INTAKE_ONLY_SYMPTOMS } from '../constants/symptomCatalog.js';
 export { SYMPTOMS } from '../constants/symptomCatalog.js';
 
 export const RULE_VERSION = 'educational-1.1.0';
@@ -231,7 +230,7 @@ export function evaluateSymptoms(input) {
   const has = (symptom) => input.symptoms.includes(symptom);
   const explanations = [];
 
-  if (!has('other') && !input.symptoms.some((symptom) => INTAKE_ONLY_SYMPTOMS.has(symptom))) {
+  if (!has('other')) {
     if (
       has('fever') &&
       (has('cough') || has('throat')) &&

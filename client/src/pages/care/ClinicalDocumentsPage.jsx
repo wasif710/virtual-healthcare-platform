@@ -1,3 +1,4 @@
+import '../../styles/patient-workspace.css';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { apiRequest } from '../../api/apiClient.js';
@@ -92,7 +93,7 @@ function DocumentCard({ record, doctor, isLab, busy, onChange, onEdit, onPharmac
       <div className="clinical-card__body">
         {isLab ? (
           <>
-            <ol aria-label="Lab order progress">
+            <ol className="patient-progress" aria-label="Lab order progress">
               <li>Test ordered</li>
               {['requested', 'confirmed', 'declined', 'cancelled'].includes(record.collectionStatus) && <li>Collection {record.collectionStatus}{record.collectionAt && ` · ${formatAppointmentTime(record.collectionAt)}`}</li>}
               <li>{record.status === 'released' ? 'Result released' : 'Result pending'}{record.releasedAt && ` · ${formatAppointmentTime(record.releasedAt)}`}</li>
@@ -136,19 +137,19 @@ function DocumentCard({ record, doctor, isLab, busy, onChange, onEdit, onPharmac
               </>
             )}
             {(record.pharmacy || (!doctor && record.status === 'issued')) && (
-              <section className="clinical-form" aria-label="VHP pharmacy simulation">
-                <h3 className="h6">VHP pharmacy simulation</h3>
+              <section className="clinical-form" aria-label="Pharmacy Requests">
+                <h3 className="h6">Pharmacy Requests</h3>
                 {record.pharmacy ? <p className="mb-1">Status: {pharmacyStatus[record.pharmacy.status]}<br />
                   <span className="small text-secondary text-break">Reference {record.id} · Updated {formatAppointmentTime(record.pharmacy.updatedAt)}</span></p>
-                  : <p className="small mb-1">Track a simulated fulfillment request. No medication is dispensed.</p>}
-                {record.pharmacy?.history?.length > 0 && <ol aria-label="Pharmacy request progress">
+                  : <p className="small mb-1">Track fulfillment status here. No medication is dispensed.</p>}
+                {record.pharmacy?.history?.length > 0 && <ol className="patient-progress" aria-label="Pharmacy request progress">
                   {record.pharmacy.history.map((entry, index) => <li key={index}>
-                    {entry.action === 'prescription-revoked' ? 'Cancelled because the prescription was revoked' : pharmacyStatus[entry.action]} · {formatAppointmentTime(entry.at)}{entry.reason && <p>{entry.reason}</p>}
+                    <strong>{entry.action === 'prescription-revoked' ? 'Cancelled because the prescription was revoked' : pharmacyStatus[entry.action]}</strong><time dateTime={entry.at}>{formatAppointmentTime(entry.at)}</time>{entry.reason && <p>{entry.reason}</p>}
                   </li>)}
                 </ol>}
                 {!doctor && record.status === 'issued' && (
                   !record.pharmacy ? <button type="button" className="vh-button vh-button--outline" disabled={busy}
-                    onClick={() => onPharmacyChange(record, false)}>Request demo pharmacy fulfillment</button>
+                    onClick={() => onPharmacyChange(record, false)}>Request fulfillment</button>
                     : ['requested', 'preparing'].includes(record.pharmacy.status) && <button type="button" className="vh-button vh-button--outline" disabled={busy}
                       onClick={() => onPharmacyChange(record, true)}>Cancel pharmacy request</button>
                 )}
@@ -228,7 +229,7 @@ export default function ClinicalDocumentsPage({ perspective = 'patient', kind = 
   }
 
   return (
-    <main id="main-content" className="account-page" tabIndex={-1} aria-labelledby="clinical-documents-title">
+    <main id="main-content" className={`account-page${doctor ? ' doctor-workspace' : ' patient-workspace patient-clinical-records'}`} tabIndex={-1} aria-labelledby="clinical-documents-title">
       <div className="vh-container">
         <header className="account-page__header">
           <div><h1 id="clinical-documents-title">{title}</h1><p className="account-page__description">

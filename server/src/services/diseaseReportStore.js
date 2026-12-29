@@ -11,14 +11,26 @@ async function sql(text, params) {
   return result.rows;
 }
 
+const publicationThreshold = 'HAVING count(DISTINCT patient) >= $2 OR bool_and(synthetic)';
+
 export async function getPublishedDiseaseRows(month) {
   return sql(`SELECT city, disease, count(DISTINCT patient)::int AS count,
       bool_or(synthetic) AS synthetic
     FROM vph.disease_reports
     WHERE reporting_month = $1 AND status = 'active'
     GROUP BY city, disease
-    HAVING count(DISTINCT patient) >= $2 OR bool_and(synthetic)
+    ${publicationThreshold}
     ORDER BY count DESC, city, disease`, [month, MINIMUM_PUBLIC_COUNT]);
+}
+
+export async function getPublishedDiseaseHistory(from, through) {
+  return sql(`SELECT reporting_month AS month, city, disease,
+      count(DISTINCT patient)::int AS count, bool_or(synthetic) AS synthetic
+    FROM vph.disease_reports
+    WHERE reporting_month BETWEEN $1 AND $3 AND status = 'active'
+    GROUP BY reporting_month, city, disease
+    ${publicationThreshold}
+    ORDER BY month, count DESC, city, disease`, [from, MINIMUM_PUBLIC_COUNT, through]);
 }
 
 export async function findDiseaseReport(healthCase) {

@@ -1,4 +1,4 @@
-import { getPublishedDiseaseRows } from './diseaseReportStore.js';
+import { getPublishedDiseaseHistory, getPublishedDiseaseRows } from './diseaseReportStore.js';
 import { MINIMUM_PUBLIC_COUNT } from '../constants/diseaseMapCatalog.js';
 export function previousMonth(month) {
   const date = new Date(`${month}-01T00:00:00.000Z`);
@@ -18,8 +18,21 @@ export function comparePublishedRows(current, previous) {
       synthetic: Boolean(row.synthetic || prior?.synthetic) };
   });
 }
-export async function getDiseaseMap(month) {
+export async function getDiseaseMap(month, { includeHistory = false } = {}) {
   const priorMonth = previousMonth(month);
+  if (includeHistory) {
+    const months = [month];
+    while (months.length < 12 && months[0] > '2000-01') months.unshift(previousMonth(months[0]));
+    const rows = await getPublishedDiseaseHistory(months[0], month);
+    const history = months.map((period) => ({
+      month: period,
+      rows: rows.filter((row) => row.month === period).map(({ city, disease, count, synthetic }) =>
+        ({ city, disease, count, synthetic })),
+    }));
+    const current = history.at(-1).rows;
+    const previous = history.at(-2)?.rows ?? [];
+    return { rows: comparePublishedRows(current, previous), previousMonth: priorMonth, history };
+  }
   const [current, previous] = await Promise.all([
     getPublishedDiseaseRows(month), getPublishedDiseaseRows(priorMonth),
   ]);

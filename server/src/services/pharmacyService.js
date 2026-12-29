@@ -61,10 +61,11 @@ export function changePharmacyFulfillment(actorId, id, { status, version, reason
   });
 }
 
-export async function listPharmacyQueue(page) {
+export async function listPharmacyQueue(page, reference = '') {
   const limit = 20;
   const { rows } = await queryPostgres(`SELECT ${summary} FROM vph.pharmacy_requests
+    WHERE strpos(prescription_id, $3) > 0
     ORDER BY (status IN ('requested','preparing')) DESC, requested_at DESC, prescription_id
-    LIMIT $1 OFFSET $2`, [limit + 1, (page - 1) * limit]);
+    LIMIT $1 OFFSET $2`, [limit + 1, (page - 1) * limit, reference]);
   return { records: rows.slice(0, limit), hasNext: rows.length > limit };
 }
